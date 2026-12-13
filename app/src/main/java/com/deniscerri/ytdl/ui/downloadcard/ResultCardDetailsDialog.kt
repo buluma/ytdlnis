@@ -28,7 +28,9 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
+import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -53,6 +55,7 @@ import com.deniscerri.ytdl.database.viewmodel.DownloadCardViewModel
 import com.deniscerri.ytdl.database.viewmodel.DownloadViewModel
 import com.deniscerri.ytdl.database.viewmodel.ResultViewModel
 import com.deniscerri.ytdl.database.viewmodel.YTDLPViewModel
+import com.deniscerri.ytdl.ui.FullscreenPlayer
 import com.deniscerri.ytdl.ui.adapter.ActiveDownloadMinifiedAdapter
 import com.deniscerri.ytdl.ui.adapter.GenericDownloadAdapter
 import com.deniscerri.ytdl.util.Extensions.setFullScreen
@@ -70,6 +73,7 @@ import com.google.android.material.elevation.SurfaceColors
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.snackbar.Snackbar
 import it.xabaras.android.recyclerview.swipedecorator.RecyclerViewSwipeDecorator
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -279,15 +283,30 @@ class ResultCardDetailsDialog : BottomSheetDialogFragment(), GenericDownloadAdap
         videoView = view.findViewById(R.id.video_view)
         val player = VideoPlayerUtil.buildPlayer(requireContext())
         videoView.player = player
+        viewLifecycleOwner.lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) {
+                player.pause()
+            }
+
+            override fun onDestroy(owner: LifecycleOwner) {
+                videoView.player = null
+                player.release()
+            }
+        })
 
         val loading = view.findViewById<ProgressBar>(R.id.loading)
         // looked up on first tap (progressive first, the preview stream is often HLS which fewer players open), then reused
         var muxedUrl: String? = null
         val openExternal = view.findViewById<MaterialButton>(R.id.open_external_player)
+        val enterFullscreen = PlayerView.FullscreenButtonClickListener {
+            FullscreenPlayer.show(requireActivity(), viewLifecycleOwner, player, item.title, videoView) {
+                openExternal.performClick()
+            }
+        }
         TooltipCompat.setTooltipText(openExternal, getString(R.string.open_in_external_player))
         openExternal.setOnClickListener {
             openExternal.isEnabled = false
-            lifecycleScope.launch {
+            viewLifecycleOwner.lifecycleScope.launch {
                 val streamUrl = muxedUrl ?: withContext(Dispatchers.IO) {
                     resultViewModel.getMuxedStreamUrl(item.url).getOrNull()
                 }
@@ -313,7 +332,7 @@ class ResultCardDetailsDialog : BottomSheetDialogFragment(), GenericDownloadAdap
             }
         }
 
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val data = withContext(Dispatchers.IO) {
                     if (item.urls.isEmpty()) {
@@ -339,8 +358,13 @@ class ResultCardDetailsDialog : BottomSheetDialogFragment(), GenericDownloadAdap
                     player.addMediaItem(MediaItem.fromUri(Uri.parse(urls[0])))
                 }
 
+                videoView.setFullscreenButtonClickListener(enterFullscreen)
                 player.prepare()
-                player.play()
+                if (viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    player.play()
+                }
+            } catch (e: CancellationException) {
+                throw e
             }catch (e: Exception){
                 loading.isVisible = false
                 e.printStackTrace()
@@ -382,24 +406,6 @@ class ResultCardDetailsDialog : BottomSheetDialogFragment(), GenericDownloadAdap
                 downloadViewModel.queueDownloads(listOf(downloadItem))
                 findNavController().navigateUp()
             }
-        }
-    }
-
-    override fun onCancel(dialog: DialogInterface) {
-        super.onCancel(dialog)
-        cleanUp()
-    }
-
-    override fun onDismiss(dialog: DialogInterface) {
-        super.onDismiss(dialog)
-        cleanUp()
-    }
-
-
-    private fun cleanUp(){
-        kotlin.runCatching {
-            videoView.player?.stop()
-            videoView.player?.release()
         }
     }
 

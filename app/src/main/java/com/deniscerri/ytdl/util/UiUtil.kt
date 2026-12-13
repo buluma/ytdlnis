@@ -72,6 +72,7 @@ import com.deniscerri.ytdl.database.repository.DownloadRepository
 import com.deniscerri.ytdl.database.viewmodel.CommandTemplateViewModel
 import com.deniscerri.ytdl.database.viewmodel.HistoryViewModel
 import com.deniscerri.ytdl.database.viewmodel.YTDLPViewModel
+import com.deniscerri.ytdl.ui.FullscreenPlayer
 import com.deniscerri.ytdl.ui.downloadcard.VideoCutListener
 import com.deniscerri.ytdl.ui.downloadcard.crop.VideoCropListener
 import com.deniscerri.ytdl.util.Extensions.calculateNextTimeForObserving
@@ -2706,7 +2707,7 @@ object UiUtil {
     fun openOrShareFiles(context: Activity, paths: List<String>, isOpen: Boolean) {
         if (paths.size <= 1) {
             if (isOpen && paths.isNotEmpty()) {
-                FileUtil.openFileIntent(context, paths.first())
+                FullscreenPlayer.openDownload(context, paths.first())
             } else {
                 FileUtil.shareFileIntent(context, paths)
             }
@@ -2759,7 +2760,7 @@ object UiUtil {
 
         ok.setOnClickListener {
             if (isOpen) {
-                if (selectedIndex >= 0) FileUtil.openFileIntent(context, paths[selectedIndex])
+                if (selectedIndex >= 0) FullscreenPlayer.openDownload(context, paths[selectedIndex])
             } else {
                 val selected = paths.filterIndexed { i, _ -> checked[i] }
                 if (selected.isNotEmpty()) FileUtil.shareFileIntent(context, selected)
