@@ -267,10 +267,14 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.12")
     implementation("androidx.core:core-splashscreen:1.2.0")
 
-    implementation 'com.github.termux.termux-app:terminal-view:v0.118.3'
-    implementation 'com.github.termux.termux-app:termux-shared:v0.118.3'
-    //noinspection Aligned16KB
-    implementation 'com.github.termux.termux-app:terminal-emulator:v0.118.3'
+    // Keep the older view and shared APIs, but use the NDK 29 emulator build for 16 KB pages.
+    implementation('com.github.termux.termux-app:terminal-view:v0.118.3') {
+        exclude group: 'com.github.termux.termux-app', module: 'terminal-emulator'
+    }
+    implementation('com.github.termux.termux-app:termux-shared:v0.118.3') {
+        exclude group: 'com.github.termux.termux-app', module: 'terminal-emulator'
+    }
+    implementation 'com.github.termux.termux-app:terminal-emulator:a1457d1254e50ff50169d3e530960da8012ac091:release@aar'
 
     implementation 'dev.rikka.shizuku:api:13.1.5'
     implementation 'dev.rikka.shizuku:provider:13.1.5'
