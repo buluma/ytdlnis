@@ -130,9 +130,9 @@ enum class MetadataTag(
             return from.replace("\\", "\\\\") + ":(?s) (?P<$field>.+)"
         }
 
-        private val setFieldRegexForm = Regex("""\(\?s\)\^ \(\?P<(\w+)>\.\+\)"""")
+        private val setFieldRegexForm = Regex("""\(\?s\)\^? \(\?P<(\w+)>\.\+\)"""")
 
-        /** Older commands in history wrote these as VALUE:field, so compare both forms as the same command */
+        /** History contains VALUE:field and regex forms with and without a start anchor. */
         fun normalizeForComparison(command: String) = command.replace(setFieldRegexForm, "$1\"")
 
         private fun readValue(json: JsonObject, source: String): String? {
