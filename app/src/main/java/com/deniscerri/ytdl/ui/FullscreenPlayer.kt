@@ -16,6 +16,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
+import com.deniscerri.ytdl.MainActivity
 import com.deniscerri.ytdl.R
 import com.deniscerri.ytdl.util.FileUtil
 import com.deniscerri.ytdl.util.VideoPlayerUtil
@@ -32,6 +33,16 @@ object FullscreenPlayer {
         if (!isPlayableMedia(mime) || activity !is LifecycleOwner) {
             FileUtil.openFileIntent(activity, path)
             return
+        }
+
+        if (activity is MainActivity) {
+            activity.downloadPlayer?.let {
+                if (mime?.startsWith("video/") == true) {
+                    it.open(uri, path)
+                    return
+                }
+                it.close()
+            }
         }
 
         val player = VideoPlayerUtil.buildPlayer(activity)

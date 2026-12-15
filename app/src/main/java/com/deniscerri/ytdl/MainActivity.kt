@@ -4,6 +4,7 @@ import android.app.ActionBar.LayoutParams
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.content.res.Configuration
 import android.content.SharedPreferences
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
@@ -43,6 +44,7 @@ import com.deniscerri.ytdl.database.viewmodel.DownloadViewModel
 import com.deniscerri.ytdl.database.viewmodel.ResultViewModel
 import com.deniscerri.ytdl.database.viewmodel.SettingsViewModel
 import com.deniscerri.ytdl.ui.BaseActivity
+import com.deniscerri.ytdl.ui.DownloadPlayer
 import com.deniscerri.ytdl.ui.home.HomeFragment
 import com.deniscerri.ytdl.ui.downloads.DownloadQueueMainFragment
 import com.deniscerri.ytdl.ui.downloads.HistoryFragment
@@ -81,6 +83,19 @@ import kotlin.system.exitProcess
 
 class MainActivity : BaseActivity() {
 
+    internal var downloadPlayer: DownloadPlayer? = null
+        private set
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        downloadPlayer?.onUserLeave()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        downloadPlayer?.updateMode()
+    }
+
     lateinit var context: Context
     private lateinit var preferences: SharedPreferences
     private lateinit var resultViewModel: ResultViewModel
@@ -109,6 +124,7 @@ class MainActivity : BaseActivity() {
         ThemeUtil.updateTheme(this)
         window.navigationBarColor = SurfaceColors.SURFACE_2.getColor(this)
         setContentView(R.layout.activity_main)
+        downloadPlayer = DownloadPlayer(this)
         context = baseContext
 
         resultViewModel = ViewModelProvider(this)[ResultViewModel::class.java]

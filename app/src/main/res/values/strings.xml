@@ -157,6 +157,9 @@
     <string name="select">Select</string>
     <string name="selected">Selected</string>
     <string name="selected_cuts">Selected cuts</string>
+    <string name="video_controls">Video controls</string>
+    <string name="expand_video">Expand video</string>
+    <string name="play_video">Play video</string>
     <string name="playback_failed">Couldn’t play this media. Try opening it in an external player.</string>
     <string name="open_in_external_player">Open in external player</string>
     <string name="no_external_player">No app found that can play this video</string>

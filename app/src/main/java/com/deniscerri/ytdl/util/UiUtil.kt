@@ -954,6 +954,7 @@ object UiUtil {
         val openFile = bottomSheet.findViewById<Button>(R.id.bottomsheet_open_file_button)
         openFile!!.tag = item.id
         openFile.setOnClickListener{
+            bottomSheet.dismiss()
             openOrShareFiles(context, item.downloadPath, true)
         }
 
