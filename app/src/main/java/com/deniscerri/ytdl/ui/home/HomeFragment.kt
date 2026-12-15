@@ -972,6 +972,10 @@ class HomeFragment : Fragment(), HomeAdapter.OnItemClickListener, SearchSuggesti
         }
     }
 
+    override fun onPreviewClick(item: ResultItem) {
+        mainActivity?.downloadPlayer?.openPreview(item, resultViewModel)
+    }
+
     override fun onCardDetailsClick(item: ResultItem) {
         if (parentFragmentManager.findFragmentByTag("resultDetails") == null){
             val bundle = Bundle()

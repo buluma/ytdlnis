@@ -11,3 +11,10 @@ internal fun miniPlayerSize(maxWidth: Int, maxHeight: Int, videoRatio: Float): P
     val width = minOf(maxWidth, (maxHeight * ratio).toInt()).coerceAtLeast(1)
     return width to (width / ratio).toInt().coerceIn(1, maxHeight)
 }
+
+internal fun cachedPreviewUrls(urls: String, createdSeconds: Long, nowSeconds: Long): List<String> =
+    if (nowSeconds - createdSeconds in 0L until 3600L) urls.lines().filterNot { it.isBlank() }
+    else emptyList()
+
+internal fun keepAudioOnStop(enabled: Boolean, interactive: Boolean, locked: Boolean): Boolean =
+    enabled && (!interactive || locked)

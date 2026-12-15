@@ -157,6 +157,8 @@
     <string name="select">Select</string>
     <string name="selected">Selected</string>
     <string name="selected_cuts">Selected cuts</string>
+    <string name="result_details">Video details</string>
+    <string name="screen_off_playback">Keep playing audio when the screen is off</string>
     <string name="video_controls">Video controls</string>
     <string name="expand_video">Expand video</string>
     <string name="play_video">Play video</string>

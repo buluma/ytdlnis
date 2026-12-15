@@ -1,5 +1,7 @@
 package com.deniscerri.ytdl
 
+import com.deniscerri.ytdl.util.cachedPreviewUrls
+import com.deniscerri.ytdl.util.keepAudioOnStop
 import com.deniscerri.ytdl.util.isPlayableMedia
 import com.deniscerri.ytdl.util.resumePosition
 import com.deniscerri.ytdl.util.miniPlayerSize
@@ -9,6 +11,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackTest {
+    @Test fun screenOffKeepsAudioOnlyWhenEnabled() {
+        assertTrue(keepAudioOnStop(enabled = true, interactive = false, locked = false))
+        assertTrue(keepAudioOnStop(enabled = true, interactive = true, locked = true))
+        assertFalse(keepAudioOnStop(enabled = false, interactive = false, locked = true))
+        assertFalse(keepAudioOnStop(enabled = true, interactive = true, locked = false))
+    }
+
+    @Test fun previewUsesFreshStreamPairsAndRefetchesExpiredOrMissingUrls() {
+        val streams = "video\naudio\n"
+        assertEquals(listOf("video", "audio"), cachedPreviewUrls(streams, 1_000, 4_599))
+        assertTrue(cachedPreviewUrls(streams, 1_000, 4_600).isEmpty())
+        assertTrue(cachedPreviewUrls("  ", 1_000, 1_001).isEmpty())
+    }
+
     @Test fun resumesOnlyUnfinishedVideos() {
         assertEquals(42_000L, resumePosition(42_000L, 90_000L))
         assertEquals(0L, resumePosition(90_000L, 90_000L))

@@ -34,10 +34,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.media3.common.MediaItem
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.exoplayer.source.MediaSource
-import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.ui.PlayerView
 import androidx.navigation.fragment.findNavController
 import androidx.paging.filter
@@ -162,9 +158,6 @@ class ResultCardDetailsDialog : BottomSheetDialogFragment(), GenericDownloadAdap
         }
 
         item = i
-
-        //remove outdated player url of 1hr so it can refetch it in the player
-        if (item.creationTime > System.currentTimeMillis() - 3600000) item.urls = ""
 
         activeAdapter = ActiveDownloadMinifiedAdapter(this,requireActivity())
         queuedAdapter = GenericDownloadAdapter(this,requireActivity())
@@ -335,30 +328,8 @@ class ResultCardDetailsDialog : BottomSheetDialogFragment(), GenericDownloadAdap
 
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val data = withContext(Dispatchers.IO) {
-                    if (item.urls.isEmpty()) {
-                        resultViewModel.getStreamingUrlAndChapters(item.url)
-                    }else{
-                        Pair(item.urls.split("\n"), null)
-                    }
-                }
-
-                if (data.first.isEmpty()) throw Exception("No Data found!")
+                player.setMediaSource(VideoPlayerUtil.previewSource(requireContext(), item, resultViewModel))
                 loading.isVisible = false
-
-                val urls = data.first
-                if (urls.size == 2){
-                    val audioSource : MediaSource =
-                        DefaultMediaSourceFactory(requireContext())
-                            .createMediaSource(MediaItem.fromUri(Uri.parse(urls[0])))
-                    val videoSource: MediaSource =
-                        DefaultMediaSourceFactory(requireContext())
-                            .createMediaSource(MediaItem.fromUri(Uri.parse(urls[1])))
-                    player.setMediaSource(MergingMediaSource(videoSource, audioSource))
-                }else{
-                    player.addMediaItem(MediaItem.fromUri(Uri.parse(urls[0])))
-                }
-
                 videoView.setFullscreenButtonClickListener(enterFullscreen)
                 player.prepare()
                 if (viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {

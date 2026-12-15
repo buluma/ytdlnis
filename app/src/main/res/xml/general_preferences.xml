@@ -124,6 +124,13 @@
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/misc">
+        <SwitchPreferenceCompat
+            android:widgetLayout="@layout/preferece_material_switch"
+            android:icon="@drawable/ic_music"
+            app:defaultValue="true"
+            app:key="screen_off_playback"
+            app:title="@string/screen_off_playback" />
+
         <ListPreference
             android:defaultValue="share"
             android:entries="@array/history_quick_action_entries"

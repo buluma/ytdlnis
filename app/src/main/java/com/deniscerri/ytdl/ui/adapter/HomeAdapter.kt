@@ -149,11 +149,15 @@ class HomeAdapter(onItemClickListener: OnItemClickListener, activity: Activity) 
             checkCard(card, video.id, video)
             true
         }
+        card.findViewById<View>(R.id.result_details).setOnClickListener {
+            if (card.isChecked || checkedItems.isNotEmpty()) card.performClick()
+            else onItemClickListener.onCardDetailsClick(video)
+        }
         card.setOnClickListener {
             if (card.isChecked || checkedItems.isNotEmpty()) {
                 checkCard(card, video.id, video)
             }else{
-                onItemClickListener.onCardDetailsClick(video)
+                onItemClickListener.onPreviewClick(video)
             }
         }
     }
@@ -190,6 +194,7 @@ class HomeAdapter(onItemClickListener: OnItemClickListener, activity: Activity) 
         fun onButtonClick(item: ResultItem, type: DownloadType?)
         fun onLongButtonClick(item: ResultItem, type: DownloadType?)
         fun onCardClick(item: ResultItem, isChecked: Boolean)
+        fun onPreviewClick(item: ResultItem)
         fun onCardDetailsClick(item: ResultItem)
     }
 

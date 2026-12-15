@@ -1,10 +1,15 @@
 package com.deniscerri.ytdl.ui
 
 import android.app.PictureInPictureParams
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
+import android.os.IBinder
 import android.util.Rational
 import android.view.MotionEvent
 import android.view.View
@@ -13,28 +18,57 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
-import androidx.core.view.forEach
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.forEach
 import androidx.core.view.isVisible
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.Player
-import androidx.media3.session.MediaSession
 import androidx.media3.ui.PlayerView
 import com.deniscerri.ytdl.MainActivity
 import com.deniscerri.ytdl.R
+import com.deniscerri.ytdl.database.models.ResultItem
+import com.deniscerri.ytdl.database.viewmodel.ResultViewModel
 import com.deniscerri.ytdl.util.FileUtil
+import com.deniscerri.ytdl.util.VideoPlayerUtil
 import com.deniscerri.ytdl.util.miniPlayerSize
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifecycleObserver, Player.Listener {
-    private val playback = ViewModelProvider(activity)[DownloadPlayback::class.java]
+    private var service: DownloadPlayback? = null
+    private val playback get() = checkNotNull(service)
+    private var pendingOpen: (() -> Unit)? = null
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+            service = (binder as DownloadPlayback.PlaybackBinder).playback
+            if (playback.player != null) {
+                if (activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) playback.setVideoEnabled(true)
+                attach()
+            }
+            pendingOpen?.invoke()
+            pendingOpen = null
+        }
+
+        override fun onServiceDisconnected(name: ComponentName) {
+            back.remove()
+            if (service?.player != null) {
+                video.player = null
+                host.removeView(panel)
+            }
+            service = null
+        }
+    }
     private val host = activity.findViewById<FrameLayout>(android.R.id.content)
     private val viewport = activity.findViewById<View>(R.id.frame_layout)
     private val bounds = Rect()
@@ -44,7 +78,8 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
     private val pip get() = pipSupported && activity.isInPictureInPictureMode
     private val fullscreen get() = playback.expanded && !pip
     private val floating get() = !playback.expanded && !pip
-    private var session: MediaSession? = null
+    private val bound: Boolean
+    private var previewRequest: Job? = null
     private val back = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = expand(false)
     }
@@ -84,14 +119,47 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
     init {
         activity.lifecycle.addObserver(this)
         viewport.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layout() }
-        if (playback.player != null) attach()
+        val intent = Intent(activity, DownloadPlayback::class.java).setAction(DownloadPlayback.LOCAL_BIND)
+        bound = activity.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+    }
+
+    fun openPreview(item: ResultItem, results: ResultViewModel) {
+        previewRequest?.cancel()
+        previewRequest = activity.lifecycleScope.launch {
+            if (item.urls.isBlank()) Toast.makeText(activity, R.string.loading, Toast.LENGTH_SHORT).show()
+            val source = try {
+                VideoPlayerUtil.previewSource(activity, item, results)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(activity, R.string.errored, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            withPlayback {
+                playback.openPreview(source, item.title)
+                display()
+            }
+        }
     }
 
     fun open(uri: Uri, path: String) {
-        val first = playback.player == null
-        playback.open(uri, path)
-        if (first) attach() else updateMode()
-        startSession()
+        previewRequest?.cancel()
+        withPlayback {
+            playback.open(uri, path)
+            display()
+        }
+    }
+
+    private fun withPlayback(open: () -> Unit) {
+        when {
+            service != null -> open()
+            bound -> pendingOpen = open
+            else -> Toast.makeText(activity, R.string.playback_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun display() {
+        if (panel.parent == null) attach() else updateMode()
     }
 
     private fun attach() {
@@ -113,39 +181,42 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
         updateControls()
     }
 
-    private fun startSession() {
-        val player = playback.player ?: return
-        if (session == null) session = MediaSession.Builder(activity, player).build()
+    override fun onStart(owner: LifecycleOwner) {
+        service?.setVideoEnabled(true)
     }
 
-    override fun onStart(owner: LifecycleOwner) = startSession()
-
-    override fun onPause(owner: LifecycleOwner) = playback.save()
+    override fun onPause(owner: LifecycleOwner) {
+        service?.save()
+    }
 
     override fun onStop(owner: LifecycleOwner) {
-        session?.release()
-        session = null
-        if (!activity.isChangingConfigurations) playback.player?.pause()
-        playback.save()
+        previewRequest?.cancel()
+        pendingOpen = null
+        if (!activity.isChangingConfigurations) service?.hideVideo()
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
         back.remove()
-        playback.player?.let {
+        service?.player?.let {
             it.removeListener(this)
             video.player = null
+            controls.removeCallbacks(hideButtons)
         }
+        if (bound) activity.unbindService(connection)
+        service = null
     }
 
     fun pause() {
-        playback.player?.pause()
+        previewRequest?.cancel()
+        pendingOpen = null
+        service?.player?.pause()
     }
 
     fun close() {
-        val player = playback.player ?: return
+        previewRequest?.cancel()
+        pendingOpen = null
+        val player = service?.player ?: return
         player.removeListener(this)
-        session?.release()
-        session = null
         video.player = null
         if (fullscreen) expand(false)
         controls.removeCallbacks(hideButtons)
@@ -160,14 +231,16 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
     }
 
     fun updateMode() {
-        if (playback.player == null) return
+        if (service?.player == null) return
         back.remove()
         back.isEnabled = fullscreen
         if (fullscreen) activity.onBackPressedDispatcher.addCallback(back)
         val bars = WindowCompat.getInsetsController(activity.window, host)
         if (fullscreen) bars.hide(WindowInsetsCompat.Type.systemBars())
         else if (!pip) bars.show(WindowInsetsCompat.Type.systemBars())
-        panel.findViewById<TextView>(R.id.player_title).text = Uri.decode(playback.path).substringAfterLast('/')
+        panel.findViewById<TextView>(R.id.player_title).text =
+            playback.previewTitle ?: Uri.decode(playback.path).substringAfterLast('/')
+        panel.findViewById<View>(R.id.open_external_player).isVisible = playback.previewTitle == null
         controls.isVisible = floating
         showButtons()
         video.useController = fullscreen
@@ -179,7 +252,6 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
     override fun onEvents(player: Player, events: Player.Events) {
         if (events.contains(Player.EVENT_VIDEO_SIZE_CHANGED)) layout()
         if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) || events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED)) {
-            if (!player.isPlaying) playback.save()
             updateControls()
         }
     }
@@ -201,7 +273,7 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
     }
 
     private fun layout() {
-        if (playback.player == null) return
+        if (service?.player == null) return
         if (!floating) {
             panel.x = 0f
             panel.y = 0f
@@ -265,7 +337,7 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
     }
 
     fun onUserLeave() {
-        if (Build.VERSION.SDK_INT in 26..30 && pipSupported && !pip && playback.player?.isPlaying == true) {
+        if (Build.VERSION.SDK_INT in 26..30 && pipSupported && !pip && service?.player?.isPlaying == true) {
             activity.enterPictureInPictureMode(PictureInPictureParams.Builder().build())
         }
     }
