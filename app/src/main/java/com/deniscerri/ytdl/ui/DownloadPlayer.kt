@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
 internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifecycleObserver, Player.Listener {
     private var service: DownloadPlayback? = null
     private val playback get() = checkNotNull(service)
-    private val binding = PlaybackBinding()
+    private val binding = PlaybackBinding(::bindPlayback, ::unbindPlayback)
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
             service = (binder as DownloadPlayback.PlaybackBinder).playback
@@ -66,7 +66,7 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
 
         override fun onBindingDied(name: ComponentName) {
             onServiceDisconnected(name)
-            binding.failed()
+            binding.died()
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
@@ -90,7 +90,6 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
     private val pip get() = pipSupported && activity.isInPictureInPictureMode
     private val fullscreen get() = playback.expanded && !pip
     private val floating get() = !playback.expanded && !pip
-    private val bound: Boolean
     private var previewRequest: Job? = null
     private val back = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = expand(false)
@@ -131,14 +130,25 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
     init {
         activity.lifecycle.addObserver(this)
         viewport.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layout() }
+        binding.start()
+    }
+
+    private fun bindPlayback(): Boolean {
         val intent = Intent(activity, DownloadPlayback::class.java).setAction(DownloadPlayback.LOCAL_BIND)
-        bound = try {
+        return try {
             activity.bindService(intent, connection, Context.BIND_AUTO_CREATE)
         } catch (e: SecurityException) {
             android.util.Log.w("DownloadPlayer", "Playback service binding denied", e)
             false
         }
-        if (!bound) binding.failed()
+    }
+
+    private fun unbindPlayback() {
+        try {
+            activity.unbindService(connection)
+        } catch (e: IllegalArgumentException) {
+            android.util.Log.w("DownloadPlayer", "Playback connection was not registered", e)
+        }
     }
 
     fun openPreview(item: ResultItem, results: ResultViewModel) {
@@ -220,7 +230,7 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
             video.player = null
             controls.removeCallbacks(hideButtons)
         }
-        if (bound) activity.unbindService(connection)
+        binding.release()
         service = null
     }
 

@@ -12,8 +12,32 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackTest {
+    @Test fun rejectedBindIsReleasedOnceAndFallsBack() {
+        var releases = 0
+        val binding = PlaybackBinding({ false }, { releases++ })
+        binding.start()
+        val calls = mutableListOf<Boolean>()
+        binding.open { calls.add(it) }
+        binding.release()
+        assertEquals(listOf(false), calls)
+        assertEquals(1, releases)
+    }
+
+    @Test fun deadBindingFallsBackThenRetriesOnlyOnTheNextOpen() {
+        val events = mutableListOf<String>()
+        val binding = PlaybackBinding({ events.add("bind") }, { events.add("unbind") })
+        binding.start()
+        binding.open { events.add("first: $it") }
+        binding.died()
+        assertEquals(listOf("bind", "unbind", "first: false"), events)
+        binding.open { events.add("second: $it") }
+        binding.connected()
+        binding.release()
+        assertEquals(listOf("bind", "unbind", "first: false", "bind", "second: true", "unbind"), events)
+    }
+
     @Test fun failedBindingFallsBackForPendingAndFutureDownloads() {
-        val binding = PlaybackBinding()
+        val binding = PlaybackBinding({ true }, {}).apply { start() }
         val calls = mutableListOf<Boolean>()
         binding.open { calls.add(it) }
         assertTrue(calls.isEmpty())
@@ -23,7 +47,7 @@ class PlaybackTest {
     }
 
     @Test fun bindingRunsOnlyTheLatestOpenAndRespectsCancellation() {
-        val binding = PlaybackBinding()
+        val binding = PlaybackBinding({ true }, {}).apply { start() }
         val calls = mutableListOf<Boolean>()
         binding.open { throw AssertionError("Superseded request") }
         binding.open { calls.add(it) }

@@ -20,20 +20,50 @@ internal fun keepAudioOnStop(enabled: Boolean, interactive: Boolean, locked: Boo
     enabled && (!interactive || locked)
 
 // Only the most recent request should run when Android finishes binding the player.
-internal class PlaybackBinding {
+internal class PlaybackBinding(
+    private val bind: () -> Boolean,
+    private val unbind: () -> Unit
+) {
+    private var needsUnbind = false
+    private var retryOnOpen = false
     private var available: Boolean? = null
     private var pending: ((Boolean) -> Unit)? = null
 
+    fun start() {
+        retryOnOpen = false
+        available = null
+        // Android tracks the connection even if bindService returns false.
+        needsUnbind = true
+        if (!bind()) failed()
+    }
+
     fun open(request: (Boolean) -> Unit) {
+        if (retryOnOpen) start()
         val ready = available
         if (ready == null) pending = request else request(ready)
     }
 
     fun connected() = complete(true)
-    fun failed() = complete(false)
+
+    fun failed() {
+        release()
+        complete(false)
+    }
+
+    fun died() {
+        // Let this request fall back. Retry on demand, never in a callback loop.
+        retryOnOpen = true
+        failed()
+    }
+
+    fun release() {
+        if (!needsUnbind) return
+        needsUnbind = false
+        unbind()
+    }
 
     fun disconnected() {
-        available = null
+        if (needsUnbind) available = null
     }
 
     fun cancel() {
