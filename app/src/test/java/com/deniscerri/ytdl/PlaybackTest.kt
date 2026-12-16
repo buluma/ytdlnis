@@ -1,5 +1,6 @@
 package com.deniscerri.ytdl
 
+import com.deniscerri.ytdl.util.PlaybackBinding
 import com.deniscerri.ytdl.util.cachedPreviewUrls
 import com.deniscerri.ytdl.util.keepAudioOnStop
 import com.deniscerri.ytdl.util.isPlayableMedia
@@ -11,6 +12,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackTest {
+    @Test fun failedBindingFallsBackForPendingAndFutureDownloads() {
+        val binding = PlaybackBinding()
+        val calls = mutableListOf<Boolean>()
+        binding.open { calls.add(it) }
+        assertTrue(calls.isEmpty())
+        binding.failed()
+        binding.open { calls.add(it) }
+        assertEquals(listOf(false, false), calls)
+    }
+
+    @Test fun bindingRunsOnlyTheLatestOpenAndRespectsCancellation() {
+        val binding = PlaybackBinding()
+        val calls = mutableListOf<Boolean>()
+        binding.open { throw AssertionError("Superseded request") }
+        binding.open { calls.add(it) }
+        binding.connected()
+        binding.open { calls.add(it) }
+        assertEquals(listOf(true, true), calls)
+        binding.disconnected()
+        binding.open { throw AssertionError("Cancelled request") }
+        binding.cancel()
+        binding.failed()
+    }
+
     @Test fun screenOffKeepsAudioOnlyWhenEnabled() {
         assertTrue(keepAudioOnStop(enabled = true, interactive = false, locked = false))
         assertTrue(keepAudioOnStop(enabled = true, interactive = true, locked = true))

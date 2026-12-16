@@ -18,3 +18,32 @@ internal fun cachedPreviewUrls(urls: String, createdSeconds: Long, nowSeconds: L
 
 internal fun keepAudioOnStop(enabled: Boolean, interactive: Boolean, locked: Boolean): Boolean =
     enabled && (!interactive || locked)
+
+// Only the most recent request should run when Android finishes binding the player.
+internal class PlaybackBinding {
+    private var available: Boolean? = null
+    private var pending: ((Boolean) -> Unit)? = null
+
+    fun open(request: (Boolean) -> Unit) {
+        val ready = available
+        if (ready == null) pending = request else request(ready)
+    }
+
+    fun connected() = complete(true)
+    fun failed() = complete(false)
+
+    fun disconnected() {
+        available = null
+    }
+
+    fun cancel() {
+        pending = null
+    }
+
+    private fun complete(ready: Boolean) {
+        available = ready
+        val request = pending
+        pending = null
+        request?.invoke(ready)
+    }
+}
