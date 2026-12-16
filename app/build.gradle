@@ -30,7 +30,8 @@ android {
 
     try {
         def propertiesFile = rootProject.file("keystore.properties")
-        if(propertiesFile.text != ""){
+        // CI writes a bare newline here when the signing secrets are unset, so treat whitespace as empty
+        if(propertiesFile.text.trim() != ""){
             properties.load(new FileInputStream(propertiesFile))
 
             properties.load(new FileInputStream(propertiesFile))
