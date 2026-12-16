@@ -60,7 +60,7 @@
                 app:elevation="0dp"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
-                android:contentDescription="@string/share" />
+                android:contentDescription="@null" />
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 
@@ -239,14 +239,14 @@
 
             <Button
                 style="@style/Widget.App.Button.ElevatedButton.Flat"
-                android:id="@+id/bottomsheet_open_file_button"
+                android:id="@+id/bottomsheet_share_button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/open_file"
+                android:text="@string/share"
                 android:outlineProvider="none"
                 android:stateListAnimator="@null"
                 android:layout_marginEnd="10dp"
-                app:icon="@drawable/ic_open_file"
+                app:icon="@drawable/baseline_share_24"
                 />
 
             <Button
