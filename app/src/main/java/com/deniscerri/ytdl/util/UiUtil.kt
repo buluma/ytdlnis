@@ -723,8 +723,7 @@ object UiUtil {
         remove.setOnClickListener{
             removeItem(item, bottomSheet)
         }
-        val openFile = bottomSheet.findViewById<Button>(R.id.bottomsheet_open_file_button)
-        openFile!!.visibility = View.GONE
+        bottomSheet.findViewById<Button>(R.id.bottomsheet_share_button)!!.visibility = View.GONE
 
         val download = bottomSheet.findViewById<Button>(R.id.bottomsheet_redownload_button)
         download?.tag = item.id
@@ -858,8 +857,10 @@ object UiUtil {
                     })
                 }
 
+                contentDescription = context.getString(R.string.open_file)
                 setOnClickListener {
-                    openOrShareFiles(context, item.downloadPath, false)
+                    bottomSheet.dismiss()
+                    openOrShareFiles(context, item.downloadPath, isOpen = true)
                 }
             }
         }
@@ -951,11 +952,10 @@ object UiUtil {
             showRemoveHistoryItemDialog(item, context, delete = removeItem)
             bottomSheet.dismiss()
         }
-        val openFile = bottomSheet.findViewById<Button>(R.id.bottomsheet_open_file_button)
-        openFile!!.tag = item.id
-        openFile.setOnClickListener{
-            bottomSheet.dismiss()
-            openOrShareFiles(context, item.downloadPath, true)
+        val share = bottomSheet.findViewById<Button>(R.id.bottomsheet_share_button)!!
+        share.tag = item.id
+        share.setOnClickListener {
+            openOrShareFiles(context, item.downloadPath, isOpen = false)
         }
 
         val redownload = bottomSheet.findViewById<Button>(R.id.bottomsheet_redownload_button)
@@ -971,7 +971,7 @@ object UiUtil {
             true
         }
 
-        if (!isPresent) openFile.visibility = View.GONE
+        if (!isPresent) share.visibility = View.GONE
         else redownload.visibility = View.GONE
 
         bottomSheet.show()
