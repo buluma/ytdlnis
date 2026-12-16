@@ -91,6 +91,14 @@ class MainActivity : BaseActivity() {
         downloadPlayer?.onUserLeave()
     }
 
+    // Every launch from this activity, its fragments and the Activity Result API passes through here.
+    // Launching a screen is not the user leaving, so it must not push playback into picture-in-picture.
+    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         downloadPlayer?.updateMode()
