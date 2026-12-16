@@ -36,6 +36,7 @@ import com.deniscerri.ytdl.R
 import com.deniscerri.ytdl.database.models.ResultItem
 import com.deniscerri.ytdl.database.viewmodel.ResultViewModel
 import com.deniscerri.ytdl.util.FileUtil
+import com.deniscerri.ytdl.util.PlaybackBinding
 import com.deniscerri.ytdl.util.VideoPlayerUtil
 import com.deniscerri.ytdl.util.miniPlayerSize
 import kotlin.math.abs
@@ -48,7 +49,7 @@ import kotlinx.coroutines.launch
 internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifecycleObserver, Player.Listener {
     private var service: DownloadPlayback? = null
     private val playback get() = checkNotNull(service)
-    private var pendingOpen: (() -> Unit)? = null
+    private val binding = PlaybackBinding()
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
             service = (binder as DownloadPlayback.PlaybackBinder).playback
@@ -56,13 +57,24 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
                 if (activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) playback.setVideoEnabled(true)
                 attach()
             }
-            pendingOpen?.invoke()
-            pendingOpen = null
+            binding.connected()
+        }
+
+        override fun onNullBinding(name: ComponentName) {
+            binding.failed()
+        }
+
+        override fun onBindingDied(name: ComponentName) {
+            onServiceDisconnected(name)
+            binding.failed()
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
+            binding.disconnected()
             back.remove()
-            if (service?.player != null) {
+            service?.player?.let {
+                it.removeListener(this@DownloadPlayer)
+                controls.removeCallbacks(hideButtons)
                 video.player = null
                 host.removeView(panel)
             }
@@ -120,7 +132,13 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
         activity.lifecycle.addObserver(this)
         viewport.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layout() }
         val intent = Intent(activity, DownloadPlayback::class.java).setAction(DownloadPlayback.LOCAL_BIND)
-        bound = activity.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+        bound = try {
+            activity.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+        } catch (e: SecurityException) {
+            android.util.Log.w("DownloadPlayer", "Playback service binding denied", e)
+            false
+        }
+        if (!bound) binding.failed()
     }
 
     fun openPreview(item: ResultItem, results: ResultViewModel) {
@@ -135,26 +153,26 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
                 Toast.makeText(activity, R.string.errored, Toast.LENGTH_SHORT).show()
                 return@launch
             }
-            withPlayback {
-                playback.openPreview(source, item.title)
-                display()
+            binding.open { available ->
+                if (available) {
+                    playback.openPreview(source, item.title)
+                    display()
+                } else {
+                    Toast.makeText(activity, R.string.playback_failed, Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
 
-    fun open(uri: Uri, path: String) {
+    fun open(uri: Uri, path: String, onUnavailable: () -> Unit) {
         previewRequest?.cancel()
-        withPlayback {
-            playback.open(uri, path)
-            display()
-        }
-    }
-
-    private fun withPlayback(open: () -> Unit) {
-        when {
-            service != null -> open()
-            bound -> pendingOpen = open
-            else -> Toast.makeText(activity, R.string.playback_failed, Toast.LENGTH_SHORT).show()
+        binding.open { available ->
+            if (available) {
+                playback.open(uri, path)
+                display()
+            } else {
+                onUnavailable()
+            }
         }
     }
 
@@ -191,7 +209,7 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
 
     override fun onStop(owner: LifecycleOwner) {
         previewRequest?.cancel()
-        pendingOpen = null
+        binding.cancel()
         if (!activity.isChangingConfigurations) service?.hideVideo()
     }
 
@@ -208,13 +226,13 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
 
     fun pause() {
         previewRequest?.cancel()
-        pendingOpen = null
+        binding.cancel()
         service?.player?.pause()
     }
 
     fun close() {
         previewRequest?.cancel()
-        pendingOpen = null
+        binding.cancel()
         val player = service?.player ?: return
         player.removeListener(this)
         video.player = null

@@ -38,13 +38,19 @@ object FullscreenPlayer {
         if (activity is MainActivity) {
             activity.downloadPlayer?.let {
                 if (mime?.startsWith("video/") == true) {
-                    it.open(uri, path)
+                    it.open(uri, path) {
+                        openFullscreenDownload(activity, uri, path)
+                    }
                     return
                 }
                 it.close()
             }
         }
 
+        openFullscreenDownload(activity, uri, path)
+    }
+
+    private fun <T> openFullscreenDownload(activity: T, uri: Uri, path: String) where T : Activity, T : LifecycleOwner {
         val player = VideoPlayerUtil.buildPlayer(activity)
         player.setMediaItem(MediaItem.fromUri(uri))
         show(activity, activity, player, uri.lastPathSegment.orEmpty().substringAfterLast('/')) {
