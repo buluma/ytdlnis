@@ -109,7 +109,7 @@ class BgUtilsPoTokenGeneratorService : Service() {
                 if (err != null) Log.e("BGUTILS_POT", err.message ?: "")
 
                 // the server process died on its own (crash, killed by the system) or finished.
-                // forget the active job count so the next acquireServer starts it again instead of assuming it is running
+                // Clear the startup grace period so the next owner checks the server immediately.
                 BgUtilsPoTokenGeneratorUtil.resetState()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()

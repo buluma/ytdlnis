@@ -7,6 +7,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.deniscerri.ytdl.services.BgUtilsPoTokenGeneratorService
 import com.deniscerri.ytdl.util.BgUtilsPoTokenGeneratorUtil
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -28,24 +29,18 @@ abstract class YTDLPCoroutineWorker(
         val requiresServer = useBgUtilPoTokenServer && bgUtilsMethod == "server"
 
         return try {
-            if (requiresServer) {
-                // Increment job count & start server if count was 0
-                BgUtilsPoTokenGeneratorUtil.acquireServer(context)
-
-                if (!waitForServerReady(timeoutMs = 10000)) {
-                    return Result.retry()
-                }
+            if (!requiresServer) return runWork()
+            withTokenServer(
+                acquire = { BgUtilsPoTokenGeneratorUtil.acquireServer(context) },
+                release = { BgUtilsPoTokenGeneratorUtil.releaseServer(context) }
+            ) {
+                if (waitForServerReady(timeoutMs = 10000)) runWork() else Result.retry()
             }
-            runWork()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure()
         }
-//        finally {
-//            if (requiresServer) {
-//                // Decrement job count & auto-stop service when 0 active jobs remain
-//                BgUtilsPoTokenGeneratorUtil.releaseServer(context)
-//            }
-//        }
     }
 
     private suspend fun waitForServerReady(timeoutMs: Long): Boolean {

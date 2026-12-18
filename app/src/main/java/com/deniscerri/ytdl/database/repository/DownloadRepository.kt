@@ -24,6 +24,7 @@ import com.deniscerri.ytdl.util.Extensions.toListString
 import com.deniscerri.ytdl.util.FileUtil
 import com.deniscerri.ytdl.util.AlarmScheduler
 import com.deniscerri.ytdl.work.DownloadWorker
+import com.deniscerri.ytdl.work.downloadDelayMillis
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.io.File
@@ -269,10 +270,7 @@ class DownloadRepository(private val downloadDao: DownloadDao) {
         var delay = 0L
         if (queuedItems.isNotEmpty()){
             val earliestStart = queuedItems.minBy { it.downloadStartTime }
-            delay = if (earliestStart.downloadStartTime != 0L){
-                earliestStart.downloadStartTime.minus(currentTime)
-            } else 0
-            if (delay <= 60000L) delay = 0L
+            delay = downloadDelayMillis(earliestStart.downloadStartTime, currentTime)
             inputData.putLongArray("priority_item_ids", queuedItems.take(20).map { it.id }.toLongArray())
         }
 

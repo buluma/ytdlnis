@@ -101,7 +101,7 @@ class DownloadWorker(
         val handler = Handler(Looper.getMainLooper())
         val alarmScheduler = AlarmScheduler(context)
         val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
-        val time = System.currentTimeMillis() + 6000
+        val time = System.currentTimeMillis() + DOWNLOAD_WINDOW_MS
         val priorityItemIDs = (inputData.getLongArray("priority_item_ids") ?: longArrayOf()).toMutableList()
         val continueAfterPriorityIds = inputData.getBoolean("continue_after_priority_ids", true)
         val queuedItems = if (priorityItemIDs.isEmpty()) {
@@ -163,15 +163,18 @@ class DownloadWorker(
                 priorityItemIDs.retainAll { id -> items.any { it.id == id } }
             }
 
-            if (priorityItemIDs.isEmpty() && !continueAfterPriorityIds) {
-                WorkManager.Companion.getInstance(context).cancelWorkById(this@DownloadWorker.id)
-                return@collectLatest
+            when (queueAction(continueAfterPriorityIds, priorityItemIDs.size, running.size)) {
+                QueueAction.WAIT -> return@collectLatest
+                QueueAction.STOP -> {
+                    workManager.cancelWorkById(this@DownloadWorker.id)
+                    return@collectLatest
+                }
+                QueueAction.START -> Unit
             }
 
-            var concurrentDownloads = sharedPreferences.getInt("concurrent_downloads", 1) - running.size
-            if (hasDownloadDelay) {
-                concurrentDownloads = 1 - running.size
-            }
+            val concurrentDownloads = availableSlots(
+                sharedPreferences.getInt("concurrent_downloads", 1), running.size, hasDownloadDelay
+            )
 
             val eligibleDownloads = if (priorityItemIDs.isNotEmpty()) {
                 val tmp = priorityItemIDs.take(concurrentDownloads)
@@ -239,10 +242,10 @@ class DownloadWorker(
 
                         val downloadLocation = downloadItem.downloadPath
                         val keepCache = sharedPreferences.getBoolean("keep_cache", false)
-                        val logDownloads = sharedPreferences.getBoolean(
-                            "log_downloads",
-                            false
-                        ) && !downloadItem.incognito
+                        val logging = downloadLogging(
+                            downloadItem.incognito, sharedPreferences.getBoolean("log_downloads", false)
+                        )
+                        val logDownloads = logging == DownloadLogging.ALL
 
                         val targetDir = File(FileUtil.formatPath(downloadItem.downloadPath))
                         val cacheDownloads = sharedPreferences.getBoolean("cache_downloads", true)
@@ -267,9 +270,20 @@ class DownloadWorker(
                         )
 
 
+                        suspend fun recordFailure(message: String) {
+                            when (logging) {
+                                DownloadLogging.NONE -> downloadItem.logID = null
+                                DownloadLogging.ALL -> logRepo.update(message, logItem.id)
+                                DownloadLogging.ERRORS -> {
+                                    logItem.content = logString.appendLine(message).toString()
+                                    downloadItem.logID = logRepo.insert(logItem)
+                                }
+                            }
+                        }
+
                         runBlocking {
                             if (logDownloads) logItem.id = logRepo.insert(logItem)
-                            downloadItem.logID = logItem.id
+                            downloadItem.logID = logItem.id.takeIf { logDownloads }
                             dao.update(downloadItem)
                         }
 
@@ -295,10 +309,9 @@ class DownloadWorker(
                                     line, progress.toInt(), 0, title,
                                     NotificationUtil.Companion.DOWNLOAD_SERVICE_CHANNEL_ID
                                 )
-                                CoroutineScope(Dispatchers.IO).launch {
-                                    if (logDownloads) {
-                                        logRepo.update(line, logItem.id)
-                                    }
+                                if (logDownloads) {
+                                    CoroutineScope(Dispatchers.IO).launch { logRepo.update(line, logItem.id) }
+                                } else if (logging == DownloadLogging.ERRORS) {
                                     logString.append("$line\n")
                                 }
                             }
@@ -422,14 +435,8 @@ class DownloadWorker(
                                 }
                                 if (moveFailed) {
                                     val message = "Could not move the downloaded file to ${FileUtil.formatPath(downloadLocation)}. It was kept in the app cache.\n${moveError?.message ?: ""}".trim()
-                                    Log.e(TAG, message, moveError)
-                                    if (logDownloads) {
-                                        logRepo.update(message, logItem.id)
-                                    } else {
-                                        logString.append("$message\n")
-                                        logItem.content = logString.toString()
-                                        downloadItem.logID = logRepo.insert(logItem)
-                                    }
+                                    if (!downloadItem.incognito) Log.e(TAG, message, moveError)
+                                    recordFailure(message)
                                     FileUtil.deleteConfigFiles(request)
                                     downloadItem.status = DownloadRepository.Status.Error.toString()
                                     dao.update(downloadItem)
@@ -542,19 +549,10 @@ class DownloadWorker(
                                 FileUtil.deleteFile("${cachePath}/${infoJsonName}.info.json")
                             }
 
-                            if (logDownloads) {
-                                logRepo.update(it.message ?: "", logItem.id)
-                            } else {
-                                logString.append("${it.message ?: it.stackTraceToString()}\n")
-                                logItem.content = logString.toString()
-                                val logID = logRepo.insert(logItem)
-                                downloadItem.logID = logID
-                            }
-
-
+                            recordFailure(it.message ?: it.stackTraceToString())
                             tempFileDir.delete()
 
-                            Log.e(TAG, context.getString(R.string.failed_download), it)
+                            if (!downloadItem.incognito) Log.e(TAG, context.getString(R.string.failed_download), it)
                             notificationUtil.cancelDownloadNotification(downloadItem.id.toInt())
 
                             downloadItem.status = DownloadRepository.Status.Error.toString()

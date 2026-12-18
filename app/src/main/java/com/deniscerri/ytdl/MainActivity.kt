@@ -37,7 +37,6 @@ import com.anggrayudi.storage.file.getAbsolutePath
 import com.deniscerri.ytdl.core.RuntimeManager
 import com.deniscerri.ytdl.database.DBManager
 import com.deniscerri.ytdl.database.enums.DownloadType
-import com.deniscerri.ytdl.database.repository.DownloadRepository
 import com.deniscerri.ytdl.database.viewmodel.CookieViewModel
 import com.deniscerri.ytdl.database.viewmodel.DownloadCardViewModel
 import com.deniscerri.ytdl.database.viewmodel.DownloadViewModel
@@ -51,6 +50,8 @@ import com.deniscerri.ytdl.ui.downloads.HistoryFragment
 import com.deniscerri.ytdl.ui.more.settings.SettingsActivity
 import com.deniscerri.ytdl.ui.welcome.WelcomeActivity
 import com.deniscerri.ytdl.work.background.UpdateCheckWorker
+import com.deniscerri.ytdl.work.launchTermination
+import com.deniscerri.ytdl.work.withTokenServer
 import com.deniscerri.ytdl.util.ApkInstallUtil
 import com.deniscerri.ytdl.util.BgUtilsPoTokenGeneratorUtil
 import com.deniscerri.ytdl.util.CrashListener
@@ -67,11 +68,10 @@ import com.google.android.material.navigationrail.NavigationRailView
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -254,8 +254,9 @@ class MainActivity : BaseActivity() {
             setupWithNavController(navController)
             //terminate button
             menu.getItem(8).setOnMenuItemClickListener {
-                fun terminateApp() {
-                    BgUtilsPoTokenGeneratorUtil.releaseServer(context, 0)
+                fun terminateApp() = lifecycleScope.launchTermination({
+                    DBManager.getInstance(applicationContext).downloadDao.requeueActiveDownloads()
+                }) {
                     finishAndRemoveTask()
                     finishAffinity()
                     exitProcess(0)
@@ -274,22 +275,10 @@ class MainActivity : BaseActivity() {
 
                     terminateDialog.setNegativeButton(getString(R.string.cancel)) { dialogInterface: DialogInterface, _: Int -> dialogInterface.cancel() }
                     terminateDialog.setPositiveButton(getString(R.string.ok)) { _: DialogInterface?, _: Int ->
-                        runBlocking {
-                            val job : Job = lifecycleScope.launch(Dispatchers.IO) {
-                                val activeDownloads = downloadViewModel.getActiveDownloads().toMutableList()
-                                activeDownloads.map { it.status = DownloadRepository.Status.Queued.toString() }
-                                activeDownloads.forEach {
-                                    downloadViewModel.updateDownload(it)
-                                }
-                            }
-                            runBlocking {
-                                job.join()
-                                if (doNotShowAgain){
-                                    preferences.edit().putBoolean("ask_terminate_app", false).apply()
-                                }
-                                terminateApp()
-                            }
+                        if (doNotShowAgain) {
+                            preferences.edit().putBoolean("ask_terminate_app", false).apply()
                         }
+                        terminateApp()
                     }
                     terminateDialog.show()
                 }else{
@@ -316,7 +305,10 @@ class MainActivity : BaseActivity() {
                 val bgUtilsMethod = preferences.getString("bgutils_potoken_method", "server")
                 val requiresServer = useBgUtilPoTokenServer && bgUtilsMethod == "server"
                 if (requiresServer) {
-                    BgUtilsPoTokenGeneratorUtil.acquireServer(this@MainActivity)
+                    withTokenServer(
+                        acquire = { BgUtilsPoTokenGeneratorUtil.acquireServer(applicationContext) },
+                        release = { BgUtilsPoTokenGeneratorUtil.releaseServer(applicationContext) }
+                    ) { awaitCancellation() }
                 }
             }
         }

@@ -211,13 +211,14 @@ object BgUtilsPoTokenGeneratorUtil {
     }
 
     fun resetState() {
-        activeJobCount.set(0)
+        // A server restart does not release the activity or workers that still own it.
+        lastStartTime = 0L
+        shutdownJob?.cancel()
         shutdownJob = null
     }
 
     fun releaseServer(context: Context, idleDelayMs: Long = 5000) {
-        if (activeJobCount.decrementAndGet() <= 0) {
-            activeJobCount.set(0)
+        if (activeJobCount.decrementAndGet() == 0) {
             // Wait 5 seconds before stopping in case another worker starts right away
             shutdownJob = scope.launch {
                 delay(idleDelayMs)
