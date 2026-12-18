@@ -103,6 +103,22 @@
                 app:drawableStartCompat="@drawable/baseline_downloading_24" />
 
             <TextView
+                android:id="@+id/download_health"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:drawablePadding="@dimen/more_icon_gap"
+                android:textSize="16sp"
+                android:paddingVertical="15dp"
+                android:text="@string/download_health"
+                android:textStyle="bold"
+                android:clickable="true"
+                android:focusable="true"
+                android:background="?android:attr/selectableItemBackground"
+                android:paddingHorizontal="15dp"
+                app:drawableTint="?android:colorAccent"
+                app:drawableStartCompat="@drawable/baseline_pie_chart_24" />
+
+            <TextView
                 android:id="@+id/cookies"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

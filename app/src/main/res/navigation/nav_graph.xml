@@ -199,6 +199,11 @@
         android:label="@string/download_rules"
         tools:layout="@layout/fragment_download_rules" />
     <fragment
+        android:id="@+id/downloadHealthFragment"
+        android:name="com.deniscerri.ytdl.ui.more.DownloadHealthFragment"
+        android:label="@string/download_health"
+        tools:layout="@layout/fragment_download_health" />
+    <fragment
         android:id="@+id/storageManagerFragment"
         android:name="com.deniscerri.ytdl.ui.more.StorageManagerFragment"
         android:label="@string/storage_manager"

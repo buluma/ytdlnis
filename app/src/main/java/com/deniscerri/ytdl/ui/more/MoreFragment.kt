@@ -65,6 +65,8 @@ class MoreFragment : Fragment() {
         downloadQueue = view.findViewById(R.id.download_queue)
         cookies = view.findViewById(R.id.cookies)
         observeSources = view.findViewById(R.id.observe_sources)
+        val health = view.findViewById<TextView>(R.id.download_health)
+        health.setOnClickListener { findNavController().navigate(R.id.downloadHealthFragment) }
         val rules = view.findViewById<TextView>(R.id.download_rules)
         rules.setOnClickListener { findNavController().navigate(R.id.downloadRulesFragment) }
         val storage = view.findViewById<TextView>(R.id.storage_manager)
@@ -92,7 +94,7 @@ class MoreFragment : Fragment() {
         terminal.isVisible = !showingTerminal
         downloads.isVisible = !showingDownloads
         downloadQueue.isVisible = !showingDownloadQueue
-        GroupedListUtil.applyToViews(listOf(terminal, logs, commandTemplates, downloads, downloadQueue, cookies, observeSources, rules, storage, terminateApp))
+        GroupedListUtil.applyToViews(listOf(terminal, logs, commandTemplates, downloads, downloadQueue, health, cookies, observeSources, rules, storage, terminateApp))
         GroupedListUtil.applyToViews(listOf(settings))
 
         terminal.setOnClickListener {

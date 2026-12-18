@@ -1,10 +1,27 @@
 package com.deniscerri.ytdl.work
 
+import com.deniscerri.ytdl.R
 import com.deniscerri.ytdl.core.models.ExecuteException
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.Serializable
 
+@Serializable
 internal enum class DownloadIssue {
-    NETWORK, ACCESS, RATE_LIMIT, FORMAT, STORAGE, PERMISSION, UNAVAILABLE, PROCESSING, STALE, UNKNOWN
+    NETWORK, ACCESS, RATE_LIMIT, FORMAT, STORAGE, PERMISSION, UNAVAILABLE, PROCESSING, STALE, MOVE, UNKNOWN
+}
+
+internal fun DownloadIssue.guidance(): Int? = when (this) {
+    DownloadIssue.NETWORK -> R.string.download_error_network
+    DownloadIssue.ACCESS -> R.string.download_error_access
+    DownloadIssue.RATE_LIMIT -> R.string.download_error_rate_limit
+    DownloadIssue.FORMAT -> R.string.download_error_format
+    DownloadIssue.STORAGE -> R.string.download_error_storage
+    DownloadIssue.PERMISSION -> R.string.download_error_permission
+    DownloadIssue.UNAVAILABLE -> R.string.download_error_unavailable
+    DownloadIssue.PROCESSING -> R.string.download_error_processing
+    DownloadIssue.STALE -> R.string.download_error_stale
+    DownloadIssue.MOVE -> R.string.health_move
+    DownloadIssue.UNKNOWN -> null
 }
 
 internal fun downloadIssue(message: String, cached: Boolean = false): DownloadIssue {

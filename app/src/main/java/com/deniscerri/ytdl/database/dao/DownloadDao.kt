@@ -19,8 +19,21 @@ import com.deniscerri.ytdl.database.repository.DownloadRepository
 import com.deniscerri.ytdl.database.Pagination
 import kotlinx.coroutines.flow.Flow
 
+data class QueueHealthRow(val status: String, val activeId: Long?, val activeTitle: String?, val count: Int)
+
 @Dao
 interface DownloadDao {
+
+    @Query("""
+        SELECT status, CASE WHEN status = 'Active' THEN id END AS activeId,
+               CASE WHEN status = 'Active' THEN title END AS activeTitle, COUNT(*) AS count
+        FROM downloads
+        WHERE incognito = 0 AND status IN ('Active', 'Queued', 'QueuedPaused', 'Paused', 'Scheduled', 'Error')
+        GROUP BY status, activeId
+        ORDER BY activeId
+    """)
+    fun observeQueueHealth(): Flow<List<QueueHealthRow>>
+
 
     @Query("SELECT * FROM downloads ORDER BY status")
     fun getAllDownloads() : PagingSource<Int, DownloadItem>

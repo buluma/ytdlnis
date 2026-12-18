@@ -308,7 +308,7 @@ class DownloadWorker(
                             }
                         }
 
-                        var retrying = false
+                        var retries = 0
                         runCatching {
                             RuntimeManager.getInstance().destroyProcessById(downloadItem.id.toString())
                             recoverDownload(recoveryEnabled, request.cachedInfoFile != null, ::stillActive, { seconds, refresh ->
@@ -316,9 +316,9 @@ class DownloadWorker(
                                 notificationUtil.clearNotificationThrottleState(downloadItem.id.toInt())
                                 report(0, resources.getString(message, seconds))
                                 delay(seconds * 1000L)
-                                retrying = true
+                                retries++
                             }) { refresh ->
-                                if (retrying) {
+                                if (retries > 0) {
                                     FileUtil.deleteConfigFiles(request)
                                     request = ytdlpUtil.buildYTDLRequest(downloadItem, refreshInfo = refresh)
                                     commandString = ytdlpUtil.parseYTDLRequestString(request)
@@ -464,6 +464,7 @@ class DownloadWorker(
                                     FileUtil.deleteConfigFiles(request)
                                     downloadItem.status = DownloadRepository.Status.Error.toString()
                                     dao.update(downloadItem)
+                                    DownloadHealthStore.record(context, downloadItem.incognito, DownloadIssue.MOVE, retries)
                                     withContext(Dispatchers.Main) {
                                         notificationUtil.cancelDownloadNotification(downloadItem.id.toInt())
                                     }
@@ -552,6 +553,9 @@ class DownloadWorker(
                                 //                            }
 
                                 dao.delete(downloadItem.id)
+                                if (finalPaths.isNotEmpty() || !request.hasOption("--download-archive")) {
+                                    DownloadHealthStore.record(context, downloadItem.incognito, null, retries)
+                                }
 
                                 if (logDownloads) {
                                     logRepo.update(initialLogDetails + it.out, logItem.id, true)
@@ -566,18 +570,7 @@ class DownloadWorker(
                             val detail = it.message.orEmpty()
                             val issue = downloadIssue(detail)
                             if (issue == DownloadIssue.STALE) request.cachedInfoFile?.delete()
-                            val guidance = when (issue) {
-                                DownloadIssue.NETWORK -> R.string.download_error_network
-                                DownloadIssue.ACCESS -> R.string.download_error_access
-                                DownloadIssue.RATE_LIMIT -> R.string.download_error_rate_limit
-                                DownloadIssue.FORMAT -> R.string.download_error_format
-                                DownloadIssue.STORAGE -> R.string.download_error_storage
-                                DownloadIssue.PERMISSION -> R.string.download_error_permission
-                                DownloadIssue.UNAVAILABLE -> R.string.download_error_unavailable
-                                DownloadIssue.PROCESSING -> R.string.download_error_processing
-                                DownloadIssue.STALE -> R.string.download_error_stale
-                                DownloadIssue.UNKNOWN -> null
-                            }?.let { id -> resources.getString(id) }
+                            val guidance = issue.guidance()?.let { id -> resources.getString(id) }
                             val message = guidance ?: detail.ifBlank { resources.getString(R.string.failed_download) }
                             recordFailure(listOfNotNull(guidance, detail.ifBlank { it.stackTraceToString() }).joinToString("\n"))
                             tempFileDir.delete()
@@ -590,6 +583,7 @@ class DownloadWorker(
                                 dao.update(downloadItem)
                             }
 
+                            DownloadHealthStore.record(context, downloadItem.incognito, issue, retries)
                             notificationUtil.createDownloadErrored(
                                 downloadItem.id,
                                 downloadItem.title.ifEmpty { downloadItem.url },
@@ -650,6 +644,8 @@ class DownloadWorker(
         val output: String,
         val downloadItemID: Long,
         val logItemID: Long?
-    )
+    ) {
+        val reportedAt = android.os.SystemClock.elapsedRealtime()
+    }
 
 }
