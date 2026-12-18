@@ -24,6 +24,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import com.deniscerri.ytdl.util.GroupedListUtil
 import androidx.preference.PreferenceManager
+import androidx.recyclerview.widget.RecyclerView
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.deniscerri.ytdl.BuildConfig
@@ -73,6 +74,16 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
         super.onViewCreated(view, savedInstanceState)
         listView.addItemDecoration(GroupedListUtil.PreferenceDecoration(requireContext()))
         setDivider(null) // groups replace the category dividers
+
+        // The search text starts 52dp inside the card, including the row's 16dp start padding.
+        val iconWidth = resources.getDimensionPixelSize(R.dimen.settings_icon_frame_width)
+        listView.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+            override fun onChildViewAttachedToWindow(view: View) {
+                view.findViewById<View>(androidx.preference.R.id.icon_frame)?.minimumWidth = iconWidth
+            }
+
+            override fun onChildViewDetachedFromWindow(view: View) = Unit
+        })
 
         ViewCompat.setOnApplyWindowInsetsListener(listView) { v, insets ->
             val systemBars = insets.getInsets(
