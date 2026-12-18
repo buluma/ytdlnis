@@ -560,23 +560,23 @@
     <string name="no_delay">কোনও বিলম্ব নির্ধারিত নেই</string>
     <string name="waiting_download_delay">ডাউনলোড বিলম্বের জন্য অপেক্ষা করা হচ্ছে (%s সেকেন্ড)…</string>
     <plurals name="every_minutes">
-        <item quantity="one">প্রতি মিনিটে</item>
+        <item quantity="one">প্রতি %d মিনিটে</item>
         <item quantity="other">প্রতি %d মিনিটে</item>
     </plurals>
     <plurals name="every_hours">
-        <item quantity="one">প্রতি ঘণ্টায়</item>
+        <item quantity="one">প্রতি %d ঘণ্টায়</item>
         <item quantity="other">প্রতি %d ঘণ্টায়</item>
     </plurals>
     <plurals name="every_days">
-        <item quantity="one">প্রতিদিন</item>
+        <item quantity="one">প্রতি %d দিনে</item>
         <item quantity="other">প্রতি %d দিনে</item>
     </plurals>
     <plurals name="every_weeks">
-        <item quantity="one">প্রতি সপ্তাহে</item>
+        <item quantity="one">প্রতি %d সপ্তাহে</item>
         <item quantity="other">প্রতি %d সপ্তাহে</item>
     </plurals>
     <plurals name="every_months">
-        <item quantity="one">প্রতি মাসে</item>
+        <item quantity="one">প্রতি %d মাসে</item>
         <item quantity="other">প্রতি %d মাসে</item>
     </plurals>
     <string name="optional">অতিরিক্ত</string>

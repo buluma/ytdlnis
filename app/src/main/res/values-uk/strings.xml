@@ -555,25 +555,25 @@
     <string name="observe_updating">Оновлення…</string>
     <string name="check_available_storage">Перевірте доступне сховище</string>
     <plurals name="every_hours">
-        <item quantity="one">Кожну годину</item>
+        <item quantity="one">Раз на %d годину</item>
         <item quantity="few">Кожені %d години</item>
         <item quantity="many">Кожені %d годин</item>
         <item quantity="other">Кожені %d годин</item>
     </plurals>
     <plurals name="every_days">
-        <item quantity="one">Кожен день</item>
+        <item quantity="one">Раз на %d день</item>
         <item quantity="few">Кожні %d дні</item>
         <item quantity="many">Кожні %d днів</item>
         <item quantity="other">Кожні %d днів</item>
     </plurals>
     <plurals name="every_weeks">
-        <item quantity="one">Кожен тиждень</item>
+        <item quantity="one">Раз на %d тиждень</item>
         <item quantity="few">Кожені %d тижня</item>
         <item quantity="many">Кожені %d тижнів</item>
         <item quantity="other">Кожені %d тижнів</item>
     </plurals>
     <plurals name="every_months">
-        <item quantity="one">Кожен місяць</item>
+        <item quantity="one">Раз на %d місяць</item>
         <item quantity="few">Кожені %d місяця</item>
         <item quantity="many">Кожені %d місяців</item>
         <item quantity="other">Кожені %d місяців</item>
@@ -586,7 +586,7 @@
     <string name="no_delay">Затримку не встановлено</string>
     <string name="waiting_download_delay">Очікування затримки завантаження (%s секунд)…</string>
     <plurals name="every_minutes">
-        <item quantity="one">Кожну хвилину</item>
+        <item quantity="one">Раз на %d хвилину</item>
         <item quantity="few">Кожних %d хвилин</item>
         <item quantity="many">Кожні %d хвилини</item>
         <item quantity="other">Кожні %d хвилини</item>

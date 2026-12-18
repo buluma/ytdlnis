@@ -44,7 +44,7 @@
                 android:layout_width="match_parent"
                 android:visibility="gone"
                 tools:visibility="visible"
-                android:gravity="center"
+                android:gravity="start|center_vertical"
                 android:textAlignment="textStart"
                 android:fontFamily="monospace"
                 android:layout_margin="10dp"

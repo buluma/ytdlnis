@@ -125,7 +125,7 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/result_details"
                     android:src="@drawable/ic_info"
-                    android:tint="@android:color/white"
+                    app:tint="@android:color/white"
                     app:layout_constraintBottom_toBottomOf="@id/download_music"
                     app:layout_constraintTop_toTopOf="@id/download_music"
                     app:layout_constraintEnd_toStartOf="@id/download_music" />
