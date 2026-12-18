@@ -35,7 +35,10 @@ data class Format(
     @SerializedName(value = "height")
     private val _height: String? = null,
     @SerializedName(value = "is_filesize_approx")
-    var isFilesizeApprox: Boolean = false
+    var isFilesizeApprox: Boolean = false,
+    // A later metadata fetch must not replace a rule preset with the global default.
+    @SerializedName("ytdlnis_rule_preset")
+    val rulePreset: Boolean? = null
 ) : Parcelable {
     val width: Int? get() = _width?.toIntOrNull()
     val height: Int? get() = _height?.toIntOrNull()

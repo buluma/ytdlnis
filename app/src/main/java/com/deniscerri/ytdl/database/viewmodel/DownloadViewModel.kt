@@ -41,6 +41,8 @@ import com.deniscerri.ytdl.ui.downloadcard.MultipleItemFormatTuple
 import com.deniscerri.ytdl.util.LocaleUtil
 import com.deniscerri.ytdl.util.Extensions.needsDataUpdating
 import com.deniscerri.ytdl.util.Extensions.toListString
+import com.deniscerri.ytdl.util.afterFormatRefresh
+import com.deniscerri.ytdl.util.DownloadRules
 import com.deniscerri.ytdl.util.FileUtil
 import com.deniscerri.ytdl.util.FormatUtil
 import com.deniscerri.ytdl.util.NotificationUtil
@@ -255,6 +257,8 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
         }
     }
 
+    private val downloadRules = DownloadRules(application)
+
     fun createDownloadItemFromResult(result: ResultItem?, url: String = "", givenType: DownloadType) : DownloadItem {
         val resultItem = result ?: createEmptyResultItem(url)
 
@@ -333,6 +337,15 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
             }
         }.joinToString(" ") { it.content }
 
+        val playlist = resultItem.playlistTitle.takeUnless { it == resultRepository.YTDLNIS_SEARCH }.orEmpty()
+        val rule = downloadRules.match(type, resultItem.url, playlist)
+        rule?.applySubtitles(videoPreferences)
+        val preset = rule?.takeIf { it.quality.isNotEmpty() }?.let { matched ->
+            val presets = if (type == DownloadType.video) formatUtil.getGenericVideoFormats(resources)
+                else formatUtil.getGenericAudioFormats(resources)
+            matched.selectPreset(presets)
+        }
+
         return DownloadItem(0,
             resultItem.url,
             resultItem.title,
@@ -340,13 +353,13 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
             resultItem.thumb,
             resultItem.duration,
             type,
-            getFormat(resultItem.formats, type, resultItem.url),
-            container!!,
+            preset ?: getFormat(resultItem.formats, type, resultItem.url),
+            rule?.container?.takeIf { it.isNotEmpty() && (type != DownloadType.video || !compatibilityMode) } ?: container!!,
             "",
             resultItem.formats.toMutableList(),
-            downloadPath!!, resultItem.website,
+            rule?.folder?.ifEmpty { null } ?: downloadPath!!, resultItem.website,
             "",
-            if (resultItem.playlistTitle == resultRepository.YTDLNIS_SEARCH) "" else resultItem.playlistTitle,
+            playlist,
             audioPreferences,
             videoPreferences,
             extraCommands,
@@ -986,7 +999,7 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
         val item = repository.getItemByID(id)
         item.allFormats.clear()
         item.allFormats.addAll(list)
-        item.format = getFormat(list, item.type, item.url)
+        item.format = item.format.afterFormatRefresh { getFormat(list, item.type, item.url) }
 
         runCatching {
             resultRepository.getAllByURL(item.url).forEach {
@@ -1001,7 +1014,7 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
         items.forEach { item ->
             item.allFormats.clear()
             item.allFormats.addAll(list)
-            item.format = getFormat(list, item.type, item.url)
+            item.format = item.format.afterFormatRefresh { getFormat(list, item.type, item.url) }
             repository.update(item)
         }
 

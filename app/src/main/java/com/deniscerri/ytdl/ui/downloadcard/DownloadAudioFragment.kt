@@ -34,6 +34,7 @@ import com.deniscerri.ytdl.database.viewmodel.ResultViewModel
 import com.deniscerri.ytdl.database.viewmodel.YTDLPViewModel
 import com.deniscerri.ytdl.util.Extensions.applyFilenameTemplateForCuts
 import com.deniscerri.ytdl.util.Extensions.createBadge
+import com.deniscerri.ytdl.util.afterFormatRefresh
 import com.deniscerri.ytdl.util.FileUtil
 import com.deniscerri.ytdl.util.FormatUtil
 import com.deniscerri.ytdl.util.UiUtil
@@ -99,7 +100,7 @@ class DownloadAudioFragment(private var resultItem: ResultItem? = null, private 
                         title = resultItem!!.title
                         author = resultItem!!.author
                         allFormats = resultItem!!.formats.toMutableList()
-                        format = downloadViewModel.getFormat(allFormats, DownloadType.audio)
+                        format = format.afterFormatRefresh { downloadViewModel.getFormat(allFormats, DownloadType.audio) }
                         duration = resultItem!!.duration
                         playlistIndex = resultItem!!.playlistIndex
                         playlistURL = resultItem!!.playlistURL
@@ -268,7 +269,7 @@ class DownloadAudioFragment(private var resultItem: ResultItem? = null, private 
                     )
                 )
 
-                if (currentDownloadItem == null || !containers.contains(downloadItem.container.ifEmpty { getString(R.string.defaultValue) })){
+                if (!containers.contains(downloadItem.container.ifEmpty { getString(R.string.defaultValue) })){
                     downloadItem.container = if (containerPreference == getString(R.string.defaultValue)) "" else containerPreference!!
                 }
                 containerAutoCompleteTextView.setText(downloadItem.container.ifEmpty { getString(R.string.defaultValue) }, false)
@@ -481,7 +482,7 @@ class DownloadAudioFragment(private var resultItem: ResultItem? = null, private 
             downloadViewModel.updateDownloadItemFormats(this.id, formats)
         }
 
-        val preferredFormat = downloadViewModel.getFormat(formats, DownloadType.audio)
+        val preferredFormat = downloadItem.format.afterFormatRefresh { downloadViewModel.getFormat(formats, DownloadType.audio) }
         downloadItem.format = preferredFormat
         downloadItem.allFormats = formats
 

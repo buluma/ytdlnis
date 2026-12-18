@@ -7,6 +7,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.deniscerri.ytdl.App
+import com.deniscerri.ytdl.util.afterFormatRefresh
 import com.deniscerri.ytdl.database.DBManager
 import com.deniscerri.ytdl.database.repository.ResultRepository
 import com.deniscerri.ytdl.database.viewmodel.DownloadViewModel
@@ -61,7 +62,7 @@ class UpdateMultipleDownloadsFormatsWorker(
                     runCatching {
                         d.allFormats.clear()
                         d.allFormats.addAll(resultRepo.getFormats(d.url))
-                        d.format = vm.getFormat(d.allFormats,d.type)
+                        d.format = d.format.afterFormatRefresh { vm.getFormat(d.allFormats, d.type) }
 
                         r?.formats = d.allFormats
 

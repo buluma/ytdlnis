@@ -189,6 +189,16 @@
         android:name="com.deniscerri.ytdl.ui.downloadcard.ConfigureDownloadBottomSheetDialog"
         android:label="ConfigureDownloadBottomSheetDialog" />
     <fragment
+        android:id="@+id/downloadRuleEditorFragment"
+        android:name="com.deniscerri.ytdl.ui.more.DownloadRuleEditorFragment"
+        android:label="@string/download_rules"
+        tools:layout="@layout/fragment_download_rule_editor" />
+    <fragment
+        android:id="@+id/downloadRulesFragment"
+        android:name="com.deniscerri.ytdl.ui.more.DownloadRulesFragment"
+        android:label="@string/download_rules"
+        tools:layout="@layout/fragment_download_rules" />
+    <fragment
         android:id="@+id/storageManagerFragment"
         android:name="com.deniscerri.ytdl.ui.more.StorageManagerFragment"
         android:label="@string/storage_manager"
