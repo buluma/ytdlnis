@@ -7,7 +7,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 internal enum class DownloadIssue {
-    NETWORK, ACCESS, RATE_LIMIT, FORMAT, STORAGE, PERMISSION, UNAVAILABLE, PROCESSING, STALE, MOVE, UNKNOWN
+    NETWORK, ACCESS, RATE_LIMIT, FORMAT, STORAGE, PERMISSION, UNAVAILABLE, PROCESSING, STALE, MOVE, UNKNOWN,
+    REGION, DRM, VERIFICATION, EXTRACTION, TOOLS, CERTIFICATE, UNSUPPORTED
 }
 
 internal fun DownloadIssue.guidance(): Int? = when (this) {
@@ -21,6 +22,13 @@ internal fun DownloadIssue.guidance(): Int? = when (this) {
     DownloadIssue.PROCESSING -> R.string.download_error_processing
     DownloadIssue.STALE -> R.string.download_error_stale
     DownloadIssue.MOVE -> R.string.health_move
+    DownloadIssue.REGION -> R.string.download_error_region
+    DownloadIssue.DRM -> R.string.download_error_drm
+    DownloadIssue.VERIFICATION -> R.string.download_error_verification
+    DownloadIssue.EXTRACTION -> R.string.download_error_extraction
+    DownloadIssue.TOOLS -> R.string.download_error_tools
+    DownloadIssue.CERTIFICATE -> R.string.download_error_certificate
+    DownloadIssue.UNSUPPORTED -> R.string.download_error_unsupported
     DownloadIssue.UNKNOWN -> null
 }
 

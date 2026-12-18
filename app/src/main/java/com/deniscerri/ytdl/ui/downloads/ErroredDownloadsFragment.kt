@@ -12,6 +12,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.content.Intent
 import android.widget.AdapterView
 import android.widget.AdapterView.OnItemClickListener
 import android.widget.PopupMenu
@@ -37,6 +38,11 @@ import com.deniscerri.ytdl.database.viewmodel.DownloadCardViewModel
 import com.deniscerri.ytdl.database.viewmodel.DownloadViewModel
 import com.deniscerri.ytdl.database.viewmodel.YTDLPViewModel
 import com.deniscerri.ytdl.ui.adapter.GenericDownloadAdapter
+import com.deniscerri.ytdl.ui.more.settings.SettingsActivity
+import com.deniscerri.ytdl.work.DownloadIssue
+import com.deniscerri.ytdl.work.diagnosticTitle
+import com.deniscerri.ytdl.work.guidance
+import com.deniscerri.ytdl.work.resolveDiagnosis
 import com.deniscerri.ytdl.util.DragSelectTouchListener
 import com.deniscerri.ytdl.util.Extensions.enableFastScroll
 import com.deniscerri.ytdl.util.Extensions.forceFastScrollMode
@@ -52,7 +58,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 
@@ -172,37 +177,81 @@ class ErroredDownloadsFragment : Fragment(), GenericDownloadAdapter.OnItemClickL
     }
 
     override fun onCardClick(itemID: Long) {
-       lifecycleScope.launch {
-           val item = withContext(Dispatchers.IO){
-               downloadViewModel.getItemByID(itemID)
-           }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val (item, issue, hasLog) = withContext(Dispatchers.IO) {
+                val item = downloadViewModel.getItemByID(itemID)
+                val tail = downloadViewModel.failureLogTail(item)
+                Triple(item, resolveDiagnosis(item.incognito, item.failureDetails) { tail }, tail != null)
+            }
+            if (item.status != DownloadRepository.Status.Error.name) return@launch
+            UiUtil.showDownloadItemDetailsCard(
+                item,
+                requireActivity(),
+                DownloadRepository.Status.Error,
+                ytdlpViewModel,
+                preferences,
+                removeItem = ::removeItem,
+                downloadItem = ::retry,
+                longClickDownloadButton = {
+                    downloadCardViewModel.setResultItem(downloadViewModel.createResultItemFromDownload(it))
+                    downloadCardViewModel.setDownloadItem(it)
+                    findNavController().navigate(R.id.downloadBottomSheetDialog, bundleOf("type" to it.type))
+                },
+                scheduleButtonClick = {},
+                bindDiagnostics = { sheet -> bindDiagnostics(sheet, item, issue, hasLog) }
+            )
+        }
+    }
 
-           UiUtil.showDownloadItemDetailsCard(
-               item,
-               requireActivity(),
-               DownloadRepository.Status.valueOf(item.status),
-               ytdlpViewModel,
-               preferences,
-               removeItem = { it: DownloadItem, sheet: BottomSheetDialog ->
-                   removeItem(it, sheet)
+    private fun retry(item: DownloadItem) {
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { downloadViewModel.queueDownloads(listOf(item)) }
+            if (result.message.isNotBlank() && view != null) {
+                Snackbar.make(erroredRecyclerView, result.message, Snackbar.LENGTH_LONG).show()
+            }
+        }
+    }
 
-               },
-               downloadItem = {
-                   runBlocking{
-                       downloadViewModel.queueDownloads(listOf(it))
-                   }
-               },
-               longClickDownloadButton = {
-                   downloadCardViewModel.setResultItem(downloadViewModel.createResultItemFromDownload(it))
-                   downloadCardViewModel.setDownloadItem(it)
-
-                   findNavController().navigate(R.id.downloadBottomSheetDialog, bundleOf(
-                       Pair("type", it.type)
-                   ))
-               },
-               scheduleButtonClick = {}
-           )
-       }
+    private fun bindDiagnostics(sheet: BottomSheetDialog, item: DownloadItem, issue: DownloadIssue, hasLog: Boolean) {
+        sheet.findViewById<TextView>(R.id.diagnostic_title)?.setText(
+            if (item.incognito) R.string.failed_download else issue.diagnosticTitle()
+        )
+        sheet.findViewById<TextView>(R.id.diagnostic_guidance)?.setText(
+            if (item.incognito) R.string.diagnostic_private else issue.guidance() ?: R.string.diagnostic_unknown
+        )
+        if (!item.incognito) item.failureDetails?.let { details ->
+            sheet.findViewById<TextView>(R.id.diagnostic_attempts)?.apply {
+                isVisible = true
+                text = getString(R.string.diagnostic_retries, details.retries)
+            }
+        }
+        fun action(id: Int, label: Int, click: () -> Unit) {
+            sheet.findViewById<TextView>(id)?.apply {
+                isVisible = true
+                setText(label)
+                setOnClickListener {
+                    sheet.dismiss()
+                    click()
+                }
+            }
+        }
+        action(R.id.diagnostic_retry, R.string.retry) { retry(item) }
+        if (hasLog) action(R.id.diagnostic_log, R.string.diagnostic_log) {
+            findNavController().navigate(R.id.downloadLogFragment, bundleOf("logID" to item.logID))
+        }
+        when (issue) {
+            DownloadIssue.STORAGE, DownloadIssue.MOVE -> action(R.id.diagnostic_action, R.string.storage_manager) {
+                findNavController().navigate(R.id.storageManagerFragment)
+            }
+            DownloadIssue.ACCESS, DownloadIssue.VERIFICATION -> action(R.id.diagnostic_action, R.string.cookies) {
+                findNavController().navigate(R.id.cookiesFragment)
+            }
+            DownloadIssue.EXTRACTION, DownloadIssue.TOOLS -> action(R.id.diagnostic_action, R.string.diagnostic_updates) {
+                startActivity(Intent(requireContext(), SettingsActivity::class.java)
+                    .putExtra("search_query", getString(R.string.updating)))
+            }
+            else -> Unit
+        }
     }
 
     override fun onCardSelect(isChecked: Boolean, position: Int) {

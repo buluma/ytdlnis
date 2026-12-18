@@ -462,6 +462,7 @@ class DownloadWorker(
                                     if (!downloadItem.incognito) Log.e(TAG, message, moveError)
                                     recordFailure(message)
                                     FileUtil.deleteConfigFiles(request)
+                                    downloadItem.failureDetails = failureDetails(downloadItem.incognito, DownloadIssue.MOVE, retries)
                                     downloadItem.status = DownloadRepository.Status.Error.toString()
                                     dao.update(downloadItem)
                                     DownloadHealthStore.record(context, downloadItem.incognito, DownloadIssue.MOVE, retries)
@@ -568,7 +569,7 @@ class DownloadWorker(
                             if (it is CancellationException) throw it
                             if (it is RuntimeManager.CanceledException || !stillActive()) return@onFailure
                             val detail = it.message.orEmpty()
-                            val issue = downloadIssue(detail)
+                            val issue = diagnoseFailure(detail)
                             if (issue == DownloadIssue.STALE) request.cachedInfoFile?.delete()
                             val guidance = issue.guidance()?.let { id -> resources.getString(id) }
                             val message = guidance ?: detail.ifBlank { resources.getString(R.string.failed_download) }
@@ -578,6 +579,7 @@ class DownloadWorker(
                             if (!downloadItem.incognito) Log.e(TAG, context.getString(R.string.failed_download), it)
                             notificationUtil.cancelDownloadNotification(downloadItem.id.toInt())
 
+                            downloadItem.failureDetails = failureDetails(downloadItem.incognito, issue, retries)
                             downloadItem.status = DownloadRepository.Status.Error.toString()
                             runBlocking {
                                 dao.update(downloadItem)

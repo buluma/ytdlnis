@@ -55,6 +55,9 @@ interface LogDao {
     @Update(onConflict = OnConflictStrategy.REPLACE)
     suspend fun update(item: LogItem)
 
+    @Query("SELECT substr(content, -8192) FROM logs WHERE id=:id")
+    fun failureTail(id: Long): String?
+
     @Query("SELECT * FROM logs WHERE id=:id LIMIT 1")
     fun getByID(id: Long) : LogItem?
 }

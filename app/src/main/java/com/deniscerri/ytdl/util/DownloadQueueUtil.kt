@@ -60,6 +60,7 @@ class DownloadQueueUtil(private val context: Context) {
         }
 
         items.forEachIndexed { idx, it ->
+            it.failureDetails = null
             if (it.downloadStartTime > 0) {
                 it.status = DownloadRepository.Status.Scheduled.toString()
             }else {

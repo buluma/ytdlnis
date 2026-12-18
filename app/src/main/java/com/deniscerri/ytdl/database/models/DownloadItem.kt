@@ -2,6 +2,7 @@ package com.deniscerri.ytdl.database.models
 
 import android.os.Parcelable
 import androidx.room.ColumnInfo
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.deniscerri.ytdl.database.enums.DownloadType
@@ -51,5 +52,10 @@ data class DownloadItem(
     @ColumnInfo(defaultValue = "0")
     var queueOrder: Int = 0,
     @ColumnInfo(defaultValue = "0")
-    var mergeCuts: Boolean = false
+    var mergeCuts: Boolean = false,
+    @Embedded(prefix = "failure_")
+    var failureDetails: FailureDetails? = null
 ) : Parcelable
+
+@Parcelize
+data class FailureDetails(val category: String, val retries: Int) : Parcelable

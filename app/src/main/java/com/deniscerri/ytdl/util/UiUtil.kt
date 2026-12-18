@@ -597,11 +597,17 @@ object UiUtil {
         removeItem : (DownloadItem, BottomSheetDialog) -> Unit,
         downloadItem: (DownloadItem) -> Unit,
         longClickDownloadButton: (DownloadItem) -> Unit,
-        scheduleButtonClick: (DownloadItem) -> Unit?
+        scheduleButtonClick: (DownloadItem) -> Unit?,
+        bindDiagnostics: ((BottomSheetDialog) -> Unit)? = null
     ){
         val bottomSheet = BottomSheetDialog(context)
         bottomSheet.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        bottomSheet.setContentView(R.layout.history_item_details_bottom_sheet)
+        if (status == DownloadRepository.Status.Error && bindDiagnostics != null) {
+            bottomSheet.setContentView(R.layout.failed_download_details)
+            bindDiagnostics(bottomSheet)
+        } else {
+            bottomSheet.setContentView(R.layout.history_item_details_bottom_sheet)
+        }
         bottomSheet.findViewById<TextView>(R.id.bottom_sheet_title)?.apply {
             text = item.title.ifEmpty { item.playlistTitle.ifEmpty { item.url.ifEmpty { "`${context.getString(R.string.defaultValue)}`" } } }
             setOnLongClickListener {
@@ -756,6 +762,7 @@ object UiUtil {
                 download.text = context.getString(R.string.download_now)
             }
             DownloadRepository.Status.Error -> {
+                download?.setText(R.string.configure_download)
                 download?.setOnClickListener {
                     longClickDownloadButton(item)
                     bottomSheet.cancel()

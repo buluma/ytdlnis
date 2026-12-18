@@ -40,7 +40,7 @@ import com.deniscerri.ytdl.database.models.observeSources.ObserveSourcesItem
         TerminalItem::class,
         ObserveSourcesItem::class
    ],
-    version = 30,
+    version = 31,
     autoMigrations = [
         AutoMigration (from = 1, to = 2),
         AutoMigration (from = 2, to = 3),
@@ -70,7 +70,8 @@ import com.deniscerri.ytdl.database.models.observeSources.ObserveSourcesItem
         AutoMigration(from = 26, to = 27),
         AutoMigration(from = 27, to = 28),
         AutoMigration(from = 28, to = 29),
-        AutoMigration(from = 29, to = 30)
+        AutoMigration(from = 29, to = 30),
+        AutoMigration(from = 30, to = 31)
     ]
 )
 abstract class DBManager : RoomDatabase(){

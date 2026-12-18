@@ -219,6 +219,11 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
         }
     }
 
+    fun failureLogTail(item: DownloadItem): String? {
+        if (item.incognito) return null
+        return item.logID?.let { dbManager.logDao.failureTail(it) }
+    }
+
     fun getItemByID(id: Long) : DownloadItem {
         return repository.getItemByID(id)
     }

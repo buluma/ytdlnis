@@ -355,7 +355,7 @@ interface DownloadDao {
     @Query("UPDATE downloads SET downloadStartTime=0, status='Queued' WHERE status = 'Scheduled'")
     suspend fun resetScheduleTimeForAllScheduledItems()
 
-    @Query("Update downloads SET status='Queued', downloadStartTime = 0 WHERE id in (:list)")
+    @Query("UPDATE downloads SET status='Queued', downloadStartTime = 0, failure_category = NULL, failure_retries = NULL WHERE id in (:list)")
     suspend fun reQueueDownloadItems(list: List<Long>)
 
     @Query("Update downloads SET status='Saved' WHERE status='Processing'")
