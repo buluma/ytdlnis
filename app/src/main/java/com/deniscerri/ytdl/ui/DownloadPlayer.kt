@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.graphics.Rect
-import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.util.Rational
@@ -37,6 +36,8 @@ import com.deniscerri.ytdl.database.models.ResultItem
 import com.deniscerri.ytdl.database.viewmodel.ResultViewModel
 import com.deniscerri.ytdl.util.FileUtil
 import com.deniscerri.ytdl.util.PlaybackBinding
+import com.deniscerri.ytdl.util.PlaybackStore
+import com.deniscerri.ytdl.util.playbackTitle
 import com.deniscerri.ytdl.util.VideoPlayerUtil
 import com.deniscerri.ytdl.util.miniPlayerSize
 import kotlin.math.abs
@@ -113,6 +114,7 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
                     player.play()
                 }
             }
+            findViewById<View>(R.id.playback_queue).setOnClickListener { showQueue() }
             enableDragging(findViewById(R.id.mini_controls))
         }
     }
@@ -174,11 +176,33 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
         }
     }
 
-    fun open(uri: Uri, path: String, onUnavailable: () -> Unit) {
+    fun showQueue() {
+        binding.open { available ->
+            if (available && !playback.store.incognito) {
+                PlaybackQueueDialog(activity, playback).show()
+            } else Toast.makeText(activity, R.string.playback_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun enqueue(paths: List<String>, next: Boolean) {
+        binding.open { available ->
+            if (available && !playback.store.incognito) {
+                playback.setQueue(playback.store.queue.enqueue(paths, playback.activePath, next))
+                Toast.makeText(activity, R.string.playback_queue_added, Toast.LENGTH_SHORT).show()
+            } else Toast.makeText(activity, R.string.playback_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun forget(path: String) {
+        service?.forget(path) ?: PlaybackStore(activity).forget(path)
+    }
+
+    fun open(path: String, audio: Boolean, onUnavailable: () -> Unit) {
         previewRequest?.cancel()
         binding.open { available ->
             if (available) {
-                playback.open(uri, path)
+                if (audio) playback.expanded = true
+                playback.open(path)
                 display()
             } else {
                 onUnavailable()
@@ -267,8 +291,9 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
         if (fullscreen) bars.hide(WindowInsetsCompat.Type.systemBars())
         else if (!pip) bars.show(WindowInsetsCompat.Type.systemBars())
         panel.findViewById<TextView>(R.id.player_title).text =
-            playback.previewTitle ?: Uri.decode(playback.path).substringAfterLast('/')
+            playback.previewTitle ?: playbackTitle(playback.path)
         panel.findViewById<View>(R.id.open_external_player).isVisible = playback.previewTitle == null
+        panel.findViewById<View>(R.id.playback_queue).isVisible = playback.previewTitle == null && !playback.store.incognito
         controls.isVisible = floating
         showButtons()
         video.useController = fullscreen
@@ -278,6 +303,9 @@ internal class DownloadPlayer(private val activity: MainActivity) : DefaultLifec
     }
 
     override fun onEvents(player: Player, events: Player.Events) {
+        if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) && service != null) {
+            panel.findViewById<TextView>(R.id.player_title).text = playback.previewTitle ?: playbackTitle(playback.path)
+        }
         if (events.contains(Player.EVENT_VIDEO_SIZE_CHANGED)) layout()
         if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) || events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED)) {
             updateControls()

@@ -4,6 +4,13 @@
     tools:context=".MainActivity" >
 
     <item
+        android:id="@+id/playback_queue"
+        android:icon="@drawable/ic_playback_queue"
+        android:title="@string/playback_queue"
+        app:iconTint="?attr/colorOnSurface"
+        app:showAsAction="ifRoom" />
+
+    <item
         android:id="@+id/delete_results"
         android:title="@string/remove_results"
         app:showAsAction="never" />

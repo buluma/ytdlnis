@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.Dialog
 import android.net.Uri
 import android.view.View
-import android.webkit.MimeTypeMap
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -21,15 +20,14 @@ import com.deniscerri.ytdl.R
 import com.deniscerri.ytdl.util.FileUtil
 import com.deniscerri.ytdl.util.VideoPlayerUtil
 import com.deniscerri.ytdl.util.isPlayableMedia
-import java.io.File
+import com.deniscerri.ytdl.util.playbackMime
+import com.deniscerri.ytdl.util.playbackUri
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object FullscreenPlayer {
     fun openDownload(activity: Activity, path: String) {
-        val uri = if (path.startsWith("content://")) Uri.parse(path) else Uri.fromFile(File(path))
-        val extension = uri.lastPathSegment.orEmpty().substringAfterLast('.', "").lowercase()
-        val mime = activity.contentResolver.getType(uri)?.takeUnless { it == "application/octet-stream" }
-            ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+        val uri = playbackUri(path)
+        val mime = activity.playbackMime(path)
         if (!isPlayableMedia(mime) || activity !is LifecycleOwner) {
             FileUtil.openFileIntent(activity, path)
             return
@@ -37,13 +35,10 @@ object FullscreenPlayer {
 
         if (activity is MainActivity) {
             activity.downloadPlayer?.let {
-                if (mime?.startsWith("video/") == true) {
-                    it.open(uri, path) {
-                        openFullscreenDownload(activity, uri, path)
-                    }
-                    return
+                it.open(path, audio = mime?.startsWith("audio/") == true) {
+                    openFullscreenDownload(activity, uri, path)
                 }
-                it.close()
+                return
             }
         }
 

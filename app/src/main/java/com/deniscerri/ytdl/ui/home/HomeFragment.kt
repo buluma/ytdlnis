@@ -219,6 +219,7 @@ class HomeFragment : Fragment(), HomeAdapter.OnItemClickListener, SearchSuggesti
         resultViewModel = ViewModelProvider(requireActivity())[ResultViewModel::class.java]
 
         initToolbarMenu()
+        mainActivity?.let { ContinueWatching(it, view, viewLifecycleOwner) }
 
         lifecycleScope.launch {
             resultViewModel.paginatedItems.collectLatest {
@@ -404,6 +405,7 @@ class HomeFragment : Fragment(), HomeAdapter.OnItemClickListener, SearchSuggesti
     override fun onResume() {
         super.onResume()
         updateToolbarTitle()
+        searchBar?.menu?.findItem(R.id.playback_queue)?.isVisible = sharedPreferences?.getBoolean("incognito", false) != true
 
         if(arguments?.getString("url") == null){
             if (!resultViewModel.uiState.value.processing){
@@ -567,6 +569,10 @@ class HomeFragment : Fragment(), HomeAdapter.OnItemClickListener, SearchSuggesti
 
         searchBar!!.setOnMenuItemClickListener { m: MenuItem ->
             when (m.itemId) {
+                R.id.playback_queue -> {
+                    mainActivity?.downloadPlayer?.showQueue()
+                    true
+                }
                 R.id.copy_urls -> {
                     lifecycleScope.launch {
                         val urls = withContext(Dispatchers.IO){

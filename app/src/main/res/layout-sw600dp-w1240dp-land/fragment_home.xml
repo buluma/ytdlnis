@@ -135,6 +135,7 @@
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 
+        <include layout="@layout/continue_watching" />
     </com.google.android.material.appbar.AppBarLayout>
 
     <RelativeLayout

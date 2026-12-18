@@ -38,6 +38,15 @@
             android:textSize="16sp" />
 
         <ImageButton
+            android:id="@+id/playback_queue"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/playback_queue"
+            android:visibility="gone"
+            android:src="@drawable/ic_playback_queue" />
+
+        <ImageButton
             android:id="@+id/open_external_player"
             android:layout_width="48dp"
             android:layout_height="48dp"

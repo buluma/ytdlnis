@@ -57,6 +57,7 @@ import androidx.preference.PreferenceManager
 import com.afollestad.materialdialogs.utils.MDUtil.getStringArray
 import com.afollestad.materialdialogs.utils.MDUtil.textChanged
 import com.deniscerri.ytdl.R
+import com.deniscerri.ytdl.MainActivity
 import com.deniscerri.ytdl.core.packages.PackageBase
 import com.deniscerri.ytdl.database.enums.DownloadType
 import com.deniscerri.ytdl.database.enums.MetadataTag
@@ -927,6 +928,22 @@ object UiUtil {
         }
 
         val availableFiles = item.downloadPath.filter { FileUtil.exists(it) }
+        val player = (context as? MainActivity)?.downloadPlayer
+        if (isPresent && player != null && !preferences.getBoolean("incognito", false)) {
+            val paths = availableFiles.filter { isPlayableMedia(context.playbackMime(it)) }
+            if (paths.isNotEmpty()) {
+                bottomSheet.findViewById<View>(R.id.playback_actions)?.isVisible = true
+                bottomSheet.findViewById<View>(R.id.play_next)?.setOnClickListener {
+                    bottomSheet.dismiss()
+                    player.enqueue(paths, next = true)
+                }
+                bottomSheet.findViewById<View>(R.id.add_to_playback_queue)?.setOnClickListener {
+                    bottomSheet.dismiss()
+                    player.enqueue(paths, next = false)
+                }
+            }
+        }
+
         location?.isVisible = availableFiles.isNotEmpty()
         location?.setOnClickListener {
             showFullTextDialog(context, availableFiles.joinToString("\n"), context.getString(R.string.location))

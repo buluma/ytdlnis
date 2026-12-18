@@ -178,6 +178,8 @@
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 
+        <include layout="@layout/continue_watching" />
+
         <HorizontalScrollView
             android:id="@+id/playlist_selection_chips_scrollview"
             android:layout_width="wrap_content"
