@@ -1026,7 +1026,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
     }
 
     @SuppressLint("RestrictedApi")
-    fun buildYTDLRequest(downloadItem: DownloadItem) : YTDLRequest {
+    fun buildYTDLRequest(downloadItem: DownloadItem, refreshInfo: Boolean = false) : YTDLRequest {
         var useItemURL = sharedPreferences.getBoolean("use_itemurl_instead_playlisturl", false)
         // for /releases youtube channel playlists that have playlists inside of them, cant use indexing or match filter id, so download on its own
         if (downloadItem.url.isYoutubeURL() && downloadItem.url.getIDFromYoutubeURL() == null) {
@@ -1259,9 +1259,10 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
 
             if (canUseWriteInfoJson && downloadItem.playlistURL.isNullOrBlank()) {
                 val infoJsonURL = downloadItem.url
-                val infoJsonFile = getInfoJsonFile(infoJsonURL)
+                val infoJsonFile = if (refreshInfo) null else getInfoJsonFile(infoJsonURL)
                 //ignore info file if its older than 5 hours. puny measure to prevent expired formats in some cases
                 if (infoJsonFile != null && System.currentTimeMillis() - infoJsonFile.lastModified() <= (1000 * 60 * 60 * 5)) {
+                    ytDlRequest.cachedInfoFile = infoJsonFile
                     request.addOption("--load-info-json", infoJsonFile.absolutePath)
                 }else {
                     ytDlRequest.addWriteInfoJson(infoJsonURL)

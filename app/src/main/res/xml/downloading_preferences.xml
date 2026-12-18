@@ -183,6 +183,14 @@
             app:useSimpleSummaryProvider="true"
             app:title="@string/cleanup_leftover_downloads" />
 
+        <SwitchPreferenceCompat
+            android:widgetLayout="@layout/preferece_material_switch"
+            app:defaultValue="true"
+            android:icon="@drawable/ic_retries"
+            app:key="download_recovery"
+            app:title="@string/download_recovery"
+            app:summary="@string/download_recovery_summary" />
+
         <EditTextPreference
             app:key="retries"
             android:icon="@drawable/ic_retries"

@@ -1,6 +1,9 @@
 package com.deniscerri.ytdl.core.models
 
+import java.io.File
+
 class YTDLRequest {
+    internal var cachedInfoFile: File? = null
     private val urls: List<String>
     private val options = YTDLOptions()
     private val customCommandList: MutableList<String> = ArrayList()
