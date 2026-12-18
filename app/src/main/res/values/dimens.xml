@@ -3,4 +3,6 @@
     <dimen name="elevation_6dp">6dp</dimen>
     <dimen name="elevation_2dp">2dp</dimen>
     <dimen name="settings_icon_frame_width">36dp</dimen>
+    <!-- 15dp row padding + 24dp icon + 13dp gap matches the Settings text inset. -->
+    <dimen name="more_icon_gap">13dp</dimen>
 </resources>
