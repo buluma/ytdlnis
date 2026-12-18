@@ -18,6 +18,9 @@ import com.deniscerri.ytdl.App
 import com.deniscerri.ytdl.database.DBManager
 import com.deniscerri.ytdl.database.models.DownloadItem
 import com.deniscerri.ytdl.database.models.ResultItem
+import com.deniscerri.ytdl.database.models.observeSources.SubscriptionFilters
+import com.deniscerri.ytdl.database.models.observeSources.missingSubscriptionLinks
+import kotlinx.coroutines.CancellationException
 import com.deniscerri.ytdl.database.repository.DownloadRepository
 import com.deniscerri.ytdl.database.repository.HistoryRepository
 import com.deniscerri.ytdl.database.repository.ObserveSourcesRepository
@@ -71,19 +74,17 @@ class ObserveSourceWorker(
         var finished = false
         try {
 
-            val list = runCatching {
-                resultRepository.getResultsFromSource(item.url, resetResults = false, addToResults = false, singleItem = false)
-            }.onFailure {
-                Log.e("observe", it.toString())
-            }.getOrElse { listOf() }.reversed()
+            val source = resultRepository.getResultsFromSource(
+                item.url, resetResults = false, addToResults = false, singleItem = false
+            )
+            if (source.none { it.url.isNotBlank() }) {
+                // An unavailable feed must not consume the first-run baseline or trigger sync.
+                ObserveAlarmScheduler(context).schedule(item)
+                return Result.success()
+            }
 
-            //delete downloaded items not present in source if sync is enabled
             if (item.syncWithSource && item.alreadyProcessedLinks.isNotEmpty()){
-                val processedLinks = item.alreadyProcessedLinks
-                val incomingLinks = list.map { it.url }
-
-                val linksNotPresentAnymore = processedLinks.filter { !incomingLinks.contains(it) }
-                linksNotPresentAnymore.forEach {
+                missingSubscriptionLinks(item.alreadyProcessedLinks, source).forEach {
                     val historyItems = historyRepo.getAllByURL(it)
                     historyItems.filter { h -> h.type == item.downloadItemTemplate.type }.forEach { h ->
                         historyRepo.delete(h, true)
@@ -92,36 +93,31 @@ class ObserveSourceWorker(
             }
 
             val toProcess = mutableListOf<ResultItem>()
-            //filter what results need to be downloaded, ignored
-            for (result in list) {
+            val ignored = item.ignoredLinks.toMutableSet()
+            val processed = item.alreadyProcessedLinks.toSet()
+            if (item.getOnlyNewUploads && item.runCount == 0) {
+                // Include filtered-out uploads so widening a filter cannot import the backlog.
+                for (url in source.map { it.url }.filter { it.isNotBlank() }.distinct()) {
+                    if (url !in ignored && historyRepo.getAllByURLAndType(url, item.downloadItemTemplate.type).isEmpty()) {
+                        ignored.add(url)
+                    }
+                }
+                item.ignoredLinks = ignored.toMutableList()
+            }
+
+            val matches = (item.filters ?: SubscriptionFilters()).select(source)
+            for (result in matches.asReversed()) {
                 val url = result.url
-
-                if (item.ignoredLinks.contains(result.url)) {
-                    continue
-                }
-
-                val history = historyRepo.getAllByURLAndType(result.url, item.downloadItemTemplate.type)
-                val hasHistory = history.isNotEmpty()
-                val hasExistingFile = history.any { h -> h.downloadPath.any { path -> FileUtil.exists(path) }}
-
-                // First-run "only new uploads" — ONLY if truly new (no history exists)
-                if (item.getOnlyNewUploads && item.runCount == 0 && !hasHistory) {
-                    item.ignoredLinks.add(result.url)
-                    continue
-                }
-
-
-                // Retry missing downloads overrides everything except ignoredLinks
-                if (item.retryMissingDownloads && (!hasHistory || !hasExistingFile)) {
+                if (url in ignored) continue
+                if (url !in processed) {
                     toProcess.add(result)
                     continue
                 }
-
-                if (item.alreadyProcessedLinks.contains(url)) {
-                    continue
+                if (!item.retryMissingDownloads) continue
+                val history = historyRepo.getAllByURLAndType(url, item.downloadItemTemplate.type)
+                if (history.none { h -> h.downloadPath.any { path -> FileUtil.exists(path) } }) {
+                    toProcess.add(result)
                 }
-
-                toProcess.add(result)
             }
 
             toProcess.forEach { resultRepository.applyDeArrowTitleIfEnabled(it) }
@@ -147,7 +143,7 @@ class ObserveSourceWorker(
 
             if (downloadItems.isNotEmpty()){
                 DownloadQueueUtil(context).enqueue(downloadItems)
-                item.alreadyProcessedLinks.addAll(downloadItems.map { it.url })
+                item.alreadyProcessedLinks.addAll(downloadItems.map { it.url }.filterNot { it in processed })
             }
 
             item.runCount += 1
@@ -156,6 +152,8 @@ class ObserveSourceWorker(
             if (finished) item.status = ObserveSourcesRepository.SourceStatus.STOPPED
             withContext(Dispatchers.IO) { repo.update(item) }
 
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("observe", "Observe run failed for ${item.name}", e)
         }

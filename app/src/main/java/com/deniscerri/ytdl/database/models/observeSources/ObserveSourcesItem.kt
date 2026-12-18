@@ -2,6 +2,7 @@ package com.deniscerri.ytdl.database.models.observeSources
 
 import android.os.Parcelable
 import androidx.room.ColumnInfo
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.deniscerri.ytdl.database.models.DownloadItem
@@ -38,5 +39,7 @@ data class ObserveSourcesItem(
     var ignoredLinks: MutableList<String>,
     var alreadyProcessedLinks : MutableList<String>,
     @ColumnInfo(defaultValue = "0")
-    var syncWithSource: Boolean
+    var syncWithSource: Boolean,
+    @Embedded(prefix = "filter_")
+    var filters: SubscriptionFilters? = null
 ) : Parcelable

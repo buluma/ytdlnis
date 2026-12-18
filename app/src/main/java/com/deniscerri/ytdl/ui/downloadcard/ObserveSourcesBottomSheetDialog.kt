@@ -14,6 +14,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
+import android.widget.EditText
 import android.widget.RadioButton
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -35,23 +36,27 @@ import com.deniscerri.ytdl.database.models.ResultItem
 import com.deniscerri.ytdl.database.models.observeSources.ObserveSourcesItem
 import com.deniscerri.ytdl.database.models.observeSources.ObserveSourcesMonthlyConfig
 import com.deniscerri.ytdl.database.models.observeSources.ObserveSourcesWeeklyConfig
+import com.deniscerri.ytdl.database.models.observeSources.SubscriptionFilters
 import com.deniscerri.ytdl.database.repository.ObserveSourcesRepository
 import com.deniscerri.ytdl.database.viewmodel.CommandTemplateViewModel
 import com.deniscerri.ytdl.database.viewmodel.DownloadViewModel
 import com.deniscerri.ytdl.database.viewmodel.HistoryViewModel
 import com.deniscerri.ytdl.database.viewmodel.ObserveSourcesViewModel
 import com.deniscerri.ytdl.database.viewmodel.ResultViewModel
+import com.deniscerri.ytdl.util.Extensions.hasReachedEnd
 import com.deniscerri.ytdl.util.UiUtil
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.elevation.SurfaceColors
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputLayout
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -471,11 +476,78 @@ class ObserveSourcesBottomSheetDialog : BottomSheetDialogFragment() {
         getOnlyNewUploads.isChecked = currentItem?.getOnlyNewUploads ?: false
         syncWithSource.isChecked = currentItem?.syncWithSource ?: false
 
+        val options = view.findViewById<View>(R.id.subscription_options)
+        options.isVisible = currentItem?.filters != null
+        view.findViewById<View>(R.id.subscription_toggle).setOnClickListener { options.isVisible = !options.isVisible }
+        val filters = currentItem?.filters ?: SubscriptionFilters()
+        fun field(id: Int, value: String) = view.findViewById<EditText>(id).apply { setText(value) }
+        fun number(id: Int, value: Int) = field(id, if (value > 0) value.toString() else "")
+        val include = field(R.id.subscription_include, filters.include)
+        val exclude = field(R.id.subscription_exclude, filters.exclude)
+        val minimum = number(R.id.subscription_min, filters.minMinutes)
+        val maximum = number(R.id.subscription_max, filters.maxMinutes)
+        val limit = number(R.id.subscription_limit, filters.limit)
+        fun readFilters(): SubscriptionFilters? {
+            val min = minimum.text.toString().toIntOrNull() ?: 0
+            val max = maximum.text.toString().toIntOrNull() ?: 0
+            if (max != 0 && max < min) {
+                options.isVisible = true
+                maximum.error = getString(R.string.subscription_invalid_range)
+                maximum.requestFocus()
+                return null
+            }
+            maximum.error = null
+            return SubscriptionFilters(include.text.toString().trim(), exclude.text.toString().trim(),
+                min, max, limit.text.toString().toIntOrNull() ?: 0)
+        }
+        val preview = view.findViewById<TextView>(R.id.subscription_preview)
+        preview.setOnClickListener {
+            val source = url.editText!!.text.toString().trim()
+            if (source.isBlank()) {
+                url.editText!!.error = getString(R.string.subscription_missing_url)
+                url.editText!!.requestFocus()
+                return@setOnClickListener
+            }
+            val selection = readFilters() ?: return@setOnClickListener
+            preview.isEnabled = false
+            preview.setText(R.string.subscription_loading)
+            lifecycleScope.launch {
+                try {
+                    val (total, matches) = withContext(Dispatchers.IO) {
+                        val uploads = resultViewModel.repository.getResultsFromSource(
+                            source, resetResults = false, addToResults = false
+                        )
+                        uploads.size to selection.select(uploads)
+                    }
+                    if (!dialog.isShowing) return@launch
+                    if (total == 0) {
+                        Snackbar.make(view, R.string.subscription_empty, Snackbar.LENGTH_LONG).show()
+                    } else {
+                        val titles = matches.take(10).joinToString("\n") { it.title.ifBlank { it.url } }
+                        MaterialAlertDialogBuilder(requireContext())
+                            .setTitle(getString(R.string.subscription_preview_title, matches.size, total))
+                            .setMessage(listOf(titles, getString(R.string.subscription_preview_note))
+                                .filter { it.isNotEmpty() }.joinToString("\n\n"))
+                            .setPositiveButton(R.string.ok, null).show()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (dialog.isShowing) Snackbar.make(view, R.string.subscription_empty, Snackbar.LENGTH_LONG).show()
+                } finally {
+                    preview.isEnabled = true
+                    preview.setText(R.string.subscription_preview)
+                }
+            }
+        }
+
         if (currentItem != null) okButton.text = getString(R.string.update)
         okButton.setOnClickListener {
+            val selection = readFilters() ?: return@setOnClickListener
             lifecycleScope.launch {
                 val item: DownloadItem = getDownloadItem()
-                item.url = url.editText!!.text.toString()
+                item.url = url.editText!!.text.toString().trim()
+                val previous = currentItem?.takeIf { it.url == item.url }
 
                 var ends = 0L
                 if(endsOn.isChecked){
@@ -492,7 +564,7 @@ class ObserveSourcesBottomSheetDialog : BottomSheetDialogFragment() {
                 val observeItem = ObserveSourcesItem(
                     id = currentItem?.id ?: 0,
                     name = title.editText!!.text.toString(),
-                    url = url.editText!!.text.toString(),
+                    url = item.url,
                     downloadItemTemplate = item,
                     everyNr = everyNr.editText!!.text.toString().toInt(),
                     everyCategory = category,
@@ -516,15 +588,18 @@ class ObserveSourcesBottomSheetDialog : BottomSheetDialogFragment() {
                     startsTime = startTime.tag as Long,
                     endsDate = ends,
                     endsAfterCount = endsAfterCount,
-                    runCount = 0,
+                    runCount = previous?.takeIf {
+                        it.getOnlyNewUploads == getOnlyNewUploads.isChecked && !it.hasReachedEnd()
+                    }?.runCount ?: 0,
+                    filters = selection.takeUnless { it == SubscriptionFilters() },
                     getOnlyNewUploads = getOnlyNewUploads.isChecked,
                     syncWithSource = syncWithSource.isChecked,
                     retryMissingDownloads = retryMissingDownloads.isChecked,
-                    alreadyProcessedLinks = currentItem?.alreadyProcessedLinks ?: mutableListOf(),
+                    alreadyProcessedLinks = previous?.alreadyProcessedLinks ?: mutableListOf(),
                     ignoredLinks = if (!getOnlyNewUploads.isChecked){
                         mutableListOf()
                     }else{
-                        currentItem?.ignoredLinks ?: mutableListOf()
+                        previous?.ignoredLinks ?: mutableListOf()
                     }
                 )
 

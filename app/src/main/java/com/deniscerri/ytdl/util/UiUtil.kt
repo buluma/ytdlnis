@@ -3133,6 +3133,20 @@ object UiUtil {
             setOnLongClickListener { copyLinkToClipBoard(context, item.url); true }
         }
 
+        item.filters?.let { filters ->
+            val summary = buildList {
+                if (filters.include.isNotBlank()) add(context.getString(R.string.subscription_include_summary, filters.include))
+                if (filters.exclude.isNotBlank()) add(context.getString(R.string.subscription_exclude_summary, filters.exclude))
+                if (filters.minMinutes > 0) add(context.getString(R.string.subscription_min_summary, filters.minMinutes))
+                if (filters.maxMinutes > 0) add(context.getString(R.string.subscription_max_summary, filters.maxMinutes))
+                if (filters.limit > 0) add(context.getString(R.string.subscription_limit_summary, filters.limit))
+            }
+            bottomSheet.findViewById<TextView>(R.id.subscription_summary)?.apply {
+                text = summary.joinToString(" · ")
+                isVisible = summary.isNotEmpty()
+            }
+        }
+
         // status chip
         val status = bottomSheet.findViewById<Chip>(R.id.status_chip)
         when (item.displayStatus()) {

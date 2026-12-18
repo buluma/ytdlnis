@@ -173,6 +173,7 @@ class ObserveSourcesAdapter(onItemClickListener: OnItemClickListener, activity: 
             override fun areContentsTheSame(oldItem: ObserveSourcesItem, newItem: ObserveSourcesItem): Boolean {
                 return oldItem.id == newItem.id
                         && oldItem.name == newItem.name
+                        && oldItem.filters == newItem.filters
                         && oldItem.downloadItemTemplate == newItem.downloadItemTemplate
                         && oldItem.status == newItem.status
                         && oldItem.retryMissingDownloads == newItem.retryMissingDownloads

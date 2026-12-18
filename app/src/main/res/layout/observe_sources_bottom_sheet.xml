@@ -101,6 +101,8 @@
         </com.google.android.material.textfield.TextInputLayout>
 
 
+        <include layout="@layout/subscription_filters" />
+
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/download_tablayout"
             android:layout_width="match_parent"
