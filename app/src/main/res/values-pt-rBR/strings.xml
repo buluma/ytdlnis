@@ -561,27 +561,27 @@
     <string name="no_delay">Nenhum atraso definido</string>
     <string name="waiting_download_delay">Aguardando atraso no download (%s segundos)…</string>
     <plurals name="every_minutes">
-        <item quantity="one">A cada minuto</item>
+        <item quantity="one">A cada %d minuto</item>
         <item quantity="many">A cada %d minutos</item>
         <item quantity="other">A cada %d minutos</item>
     </plurals>
     <plurals name="every_hours">
-        <item quantity="one">A cada hora</item>
+        <item quantity="one">A cada %d hora</item>
         <item quantity="many">A cada %d horas</item>
         <item quantity="other">A cada %d horas</item>
     </plurals>
     <plurals name="every_days">
-        <item quantity="one">A cada dia</item>
+        <item quantity="one">A cada %d dia</item>
         <item quantity="many">A cada %d dias</item>
         <item quantity="other">A cada %d dias</item>
     </plurals>
     <plurals name="every_weeks">
-        <item quantity="one">A cada semana</item>
+        <item quantity="one">A cada %d semana</item>
         <item quantity="many">A cada %d semanas</item>
         <item quantity="other">A cada %d semanas</item>
     </plurals>
     <plurals name="every_months">
-        <item quantity="one">A cada mês</item>
+        <item quantity="one">A cada %d mês</item>
         <item quantity="many">A cada %d meses</item>
         <item quantity="other">A cada %d meses</item>
     </plurals>

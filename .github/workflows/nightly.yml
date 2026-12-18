@@ -61,12 +61,15 @@ jobs:
       - name: Write notes
         run: |
           prev=$(git tag -l 'nightly-*' --sort=-refname | head -n1)
-          range=${prev:+$prev..HEAD}
+          range=(-20 HEAD)
+          if [ -n "$prev" ]; then
+            range=("$prev..HEAD")
+          fi
           {
             echo "Automated nightly build of \`main\` at ${GITHUB_SHA::7}. May be unstable."
             echo
             echo "## Commits"
-            git log --no-merges --pretty='* %s (%h)' ${range:--20 HEAD}
+            git log --no-merges --pretty='* %s (%h)' "${range[@]}"
             if [ -n "$prev" ]; then
               echo
               echo "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/compare/${prev::7}...${GITHUB_SHA::7}"
