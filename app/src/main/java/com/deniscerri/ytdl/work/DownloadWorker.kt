@@ -17,22 +17,18 @@ import androidx.preference.PreferenceManager
 import androidx.work.ForegroundInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.afollestad.materialdialogs.utils.MDUtil.getStringArray
 import com.deniscerri.ytdl.App
 import com.deniscerri.ytdl.MainActivity
 import com.deniscerri.ytdl.R
 import com.deniscerri.ytdl.core.RuntimeManager
-import com.deniscerri.ytdl.core.models.ExecuteException
 import com.deniscerri.ytdl.database.DBManager
 import com.deniscerri.ytdl.database.enums.DownloadType
 import com.deniscerri.ytdl.database.models.HistoryItem
-import com.deniscerri.ytdl.database.models.LogItem
 import com.deniscerri.ytdl.database.repository.DownloadRepository
 import com.deniscerri.ytdl.database.repository.LogRepository
 import com.deniscerri.ytdl.database.repository.ResultRepository
 import com.deniscerri.ytdl.util.LocaleUtil
 import com.deniscerri.ytdl.util.AlarmScheduler
-import com.deniscerri.ytdl.util.Extensions.fixYtdlpPath
 import com.deniscerri.ytdl.util.Extensions.getMediaDuration
 import com.deniscerri.ytdl.util.Extensions.toStringDuration
 import com.deniscerri.ytdl.util.FileUtil
@@ -54,7 +50,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
-import kotlin.collections.addAll
 import kotlin.random.Random
 
 class DownloadWorker(
@@ -215,12 +210,12 @@ class DownloadWorker(
                             }
                         }
 
-                        var request = ytdlpUtil.buildYTDLRequest(downloadItem)
+                        val execution = DownloadExecution(downloadItem, ytdlpUtil)
 
                         // DISABLED BECAUSE YT_DLP CONSIDERS DOWNLOAD FAILURE IF -U PART FAILS, ytdlnis #1043
     //                    val updateYTDLP = sharedPreferences.getBoolean("update_ytdlp_while_downloading", false)
     //                    if (updateYTDLP) {
-    //                        request.addOption("-U")
+    //                        execution.request.addOption("-U")
     //                    }
 
                         downloadItem.status = DownloadRepository.Status.Active.toString()
@@ -242,56 +237,18 @@ class DownloadWorker(
 
                         val downloadLocation = downloadItem.downloadPath
                         val keepCache = sharedPreferences.getBoolean("keep_cache", false)
-                        val logging = downloadLogging(
-                            downloadItem.incognito, sharedPreferences.getBoolean("log_downloads", false)
-                        )
-                        val logDownloads = logging == DownloadLogging.ALL
-
                         val targetDir = File(FileUtil.formatPath(downloadItem.downloadPath))
                         val cacheDownloads = sharedPreferences.getBoolean("cache_downloads", true)
                         val writtenPath = downloadItem.type == DownloadType.command && downloadItem.format.format_note.contains("-P ")
                         val writeDirectly = writtenPath || (!cacheDownloads && targetDir.canWrite())
 
-
-                        var commandString = ytdlpUtil.parseYTDLRequestString(request)
-                        val initialLogDetails = "Downloading:\n" +
-                                "Title: ${downloadItem.title}\n" +
-                                "URL: ${downloadItem.url}\n" +
-                                "Type: ${downloadItem.type}\n" +
-                                "Command:\n$commandString \n\n"
-                        val logString = StringBuilder(initialLogDetails)
-                        val logItem = LogItem(
-                            0,
-                            downloadItem.title.ifBlank { downloadItem.playlistTitle.ifEmpty { downloadItem.url } },
-                            logString.toString(),
-                            downloadItem.format,
-                            downloadItem.type,
-                            System.currentTimeMillis(),
+                        val log = logRepo.downloadLog(
+                            downloadItem, sharedPreferences.getBoolean("log_downloads", false), execution.command
                         )
-
-
-                        suspend fun recordFailure(message: String) {
-                            when (logging) {
-                                DownloadLogging.NONE -> downloadItem.logID = null
-                                DownloadLogging.ALL -> logRepo.update(message, logItem.id)
-                                DownloadLogging.ERRORS -> {
-                                    logItem.content = logString.appendLine(message).toString()
-                                    downloadItem.logID = logRepo.insert(logItem)
-                                }
-                            }
-                        }
-
                         runBlocking {
-                            if (logDownloads) logItem.id = logRepo.insert(logItem)
-                            downloadItem.logID = logItem.id.takeIf { logDownloads }
+                            downloadItem.logID = log.start()
                             dao.update(downloadItem)
                         }
-
-                        val recoveryEnabled = sharedPreferences.getBoolean("download_recovery", true) &&
-                            downloadItem.type != DownloadType.command && downloadItem.extraCommands.isBlank() &&
-                            !downloadItem.url.endsWith(".txt") && !sharedPreferences.getBoolean("no_part", false) &&
-                            sharedPreferences.getString("retries", "").isNullOrBlank() &&
-                            sharedPreferences.getString("fragment_retries", "").isNullOrBlank()
 
                         fun stillActive() = !isStopped && dao.checkStatus(downloadItem.id) == DownloadRepository.Status.Active
 
@@ -301,44 +258,15 @@ class DownloadWorker(
                                 downloadItem.id.toInt(), line, progress, 0, downloadItem.title.ifEmpty { downloadItem.url },
                                 NotificationUtil.Companion.DOWNLOAD_SERVICE_CHANNEL_ID
                             )
-                            if (logDownloads) {
-                                CoroutineScope(Dispatchers.IO).launch { logRepo.update(line, logItem.id) }
-                            } else if (logging == DownloadLogging.ERRORS) {
-                                logString.appendLine(line)
-                            }
+                            log.progress(workerScope, line)
                         }
 
-                        var retries = 0
                         runCatching {
-                            RuntimeManager.getInstance().destroyProcessById(downloadItem.id.toString())
-                            recoverDownload(recoveryEnabled, request.cachedInfoFile != null, ::stillActive, { seconds, refresh ->
+                            execution.run(sharedPreferences, ::stillActive, onRetry = { seconds, refresh ->
                                 val message = if (refresh) R.string.download_recovery_refresh else R.string.download_recovery_wait
                                 notificationUtil.clearNotificationThrottleState(downloadItem.id.toInt())
                                 report(0, resources.getString(message, seconds))
-                                delay(seconds * 1000L)
-                                retries++
-                            }) { refresh ->
-                                if (retries > 0) {
-                                    FileUtil.deleteConfigFiles(request)
-                                    request = ytdlpUtil.buildYTDLRequest(downloadItem, refreshInfo = refresh)
-                                    commandString = ytdlpUtil.parseYTDLRequestString(request)
-                                    if (!stillActive()) throw CancellationException("Download stopped")
-                                }
-                                val output = DownloadErrorOutput()
-                                try {
-                                    RuntimeManager.getInstance().execute(
-                                        request = request,
-                                        processId = downloadItem.id.toString(),
-                                        redirectErrorStream = true,
-                                        usingCacheDir = true
-                                    ) { progress, _, line ->
-                                        output.accept(line)
-                                        report(progress.toInt(), line)
-                                    }
-                                } catch (failure: ExecuteException) {
-                                    throw output.failure(failure)
-                                }
-                            }
+                            }, report = ::report)
                         }.onSuccess {
                             notificationUtil.clearNotificationThrottleState(downloadItem.id.toInt())
                             resultRepo.updateDownloadItem(downloadItem)?.apply {
@@ -346,8 +274,6 @@ class DownloadWorker(
                             }
                             //val wasQuickDownloaded = resultDao.getCountInt() == 0
                             runBlocking {
-                                var finalPaths = mutableListOf<String>()
-
                                 //after move paths
                                 WorkerEventBus.post(
                                     WorkerProgress(
@@ -357,69 +283,14 @@ class DownloadWorker(
                                         downloadItem.logID
                                     )
                                 )
-                                val outputSequence = it.out.split("\n")
-
-                                if (writeDirectly) {
-                                    val fromAfterMove = outputSequence.asSequence()
-                                        .filter { o -> o.startsWith("'/storage") }
-                                    val fromSplitChapters = outputSequence.asSequence()
-                                        .filter { o -> o.startsWith("[SplitChapters]") && o.contains("Destination: ") }
-                                        .map { o -> o.substringAfter("Destination: ") }
-
-                                    val moveFilesRegex = Regex("""^\[MoveFiles]\s+Moving file ".*" to "(.*)"\s*$""")
-                                    val fromMoveFiles = outputSequence.asSequence()
-                                        .mapNotNull { moveFilesRegex.find(it)?.groupValues?.get(1) }
-
-                                    finalPaths = (fromAfterMove + fromSplitChapters + fromMoveFiles)
-                                        .map { o -> o.trim().removeSurrounding("'").removeSurrounding("\"") }
-                                        .map { o -> o.fixYtdlpPath() }
-                                        .filter { o -> o.isNotBlank() }
-                                        .distinct()
-                                        .toMutableList()
-                                }
-
-                                //move files manually if external provider
                                 var moveError: Exception? = null
-                                try {
-                                    val otherPaths = withContext(Dispatchers.IO) {
-                                        FileUtil.moveFile(
-                                            tempFileDir.absoluteFile,
-                                            context,
-                                            downloadLocation,
-                                            keepCache
-                                        ) { p ->
-                                            WorkerEventBus.post(
-                                                WorkerProgress(
-                                                    p,
-                                                    "Moving file to ${
-                                                        FileUtil.formatPath(downloadLocation)
-                                                    }",
-                                                    downloadItem.id,
-                                                    downloadItem.logID
-                                                )
-                                            )
-                                        }
-                                    }.filter { p -> !p.matches("\\.(description)|(txt)\$".toRegex()) }
-                                        .toMutableList()
-
-                                    if (otherPaths.isNotEmpty()) {
-                                        WorkerEventBus.post(
-                                            WorkerProgress(
-                                                100,
-                                                "Moved file to ${
-                                                    FileUtil.formatPath(
-                                                        downloadLocation
-                                                    )
-                                                }",
-                                                downloadItem.id,
-                                                downloadItem.logID
-                                            )
-                                        )
+                                val files = collectDownloadFiles(
+                                    context, tempFileDir, downloadLocation, keepCache,
+                                    directOutput = if (writeDirectly) it.out else null,
+                                    progress = { percent, message ->
+                                        WorkerEventBus.post(WorkerProgress(percent, message, downloadItem.id, downloadItem.logID))
                                     }
-
-                                    finalPaths.addAll(otherPaths)
-
-                                } catch (e: Exception) {
+                                ) { e ->
                                     e.printStackTrace()
                                     moveError = e
                                     if (e.message?.isNotBlank() == true) {
@@ -435,37 +306,16 @@ class DownloadWorker(
 
                                 }
 
-                                val nonMediaExtensions = mutableListOf<String>().apply {
-                                    addAll(context.getStringArray(R.array.thumbnail_containers_values))
-                                    addAll(
-                                        context.getStringArray(R.array.sub_formats_values)
-                                            .filter { it.isNotBlank() })
-                                    add("description")
-                                    add("txt")
-                                }
-                                finalPaths = finalPaths.filter { path ->
-                                    !nonMediaExtensions.any {
-                                        path.endsWith(it)
-                                    }
-                                }.distinct().toMutableList()
-                                finalPaths.sortBy { p -> File(p).lastModified() }
-
-                                // media still sitting in the cache with nothing at the destination means the move failed
-                                // (missing folder, lost permission). Keep it as errored instead of reporting a finished download with no file
-                                val moveFailed = finalPaths.isEmpty() && tempFileDir.walk().any { f ->
-                                    f.isFile && f.length() > 0 &&
-                                        !f.name.matches("(^config.*.\\.txt\$)|(rList)|(.*.part-Frag.*)|(.*.live_chat)|(.*.ytdl)".toRegex()) &&
-                                        nonMediaExtensions.none { ext -> f.name.endsWith(ext) }
-                                }
-                                if (moveFailed) {
+                                val finalPaths = files.paths
+                                if (files.moveFailed) {
                                     val message = "Could not move the downloaded file to ${FileUtil.formatPath(downloadLocation)}. It was kept in the app cache.\n${moveError?.message ?: ""}".trim()
                                     if (!downloadItem.incognito) Log.e(TAG, message, moveError)
-                                    recordFailure(message)
-                                    FileUtil.deleteConfigFiles(request)
-                                    downloadItem.failureDetails = failureDetails(downloadItem.incognito, DownloadIssue.MOVE, retries)
+                                    downloadItem.logID = log.failure(message)
+                                    FileUtil.deleteConfigFiles(execution.request)
+                                    downloadItem.failureDetails = failureDetails(downloadItem.incognito, DownloadIssue.MOVE, execution.retries)
                                     downloadItem.status = DownloadRepository.Status.Error.toString()
                                     dao.update(downloadItem)
-                                    DownloadHealthStore.record(context, downloadItem.incognito, DownloadIssue.MOVE, retries)
+                                    DownloadHealthStore.record(context, downloadItem.incognito, DownloadIssue.MOVE, execution.retries)
                                     withContext(Dispatchers.Main) {
                                         notificationUtil.cancelDownloadNotification(downloadItem.id.toInt())
                                     }
@@ -482,11 +332,11 @@ class DownloadWorker(
 
                                 FileUtil.scanMedia(finalPaths, context)
 
-                                FileUtil.deleteConfigFiles(request)
+                                FileUtil.deleteConfigFiles(execution.request)
 
                                 //put download in history
                                 if (!downloadItem.incognito) {
-                                    if (request.hasOption("--download-archive") && finalPaths.isEmpty()) {
+                                    if (execution.request.hasOption("--download-archive") && finalPaths.isEmpty()) {
                                         handler.postDelayed({
                                             Toast.makeText(
                                                 context,
@@ -522,7 +372,7 @@ class DownloadWorker(
                                                 downloadItem.format,
                                                 downloadItem.format.filesize,
                                                 downloadItem.id,
-                                                commandString
+                                                execution.command
                                             )
                                             historyDao.insert(historyItem)
                                         }
@@ -554,38 +404,36 @@ class DownloadWorker(
                                 //                            }
 
                                 dao.delete(downloadItem.id)
-                                if (finalPaths.isNotEmpty() || !request.hasOption("--download-archive")) {
-                                    DownloadHealthStore.record(context, downloadItem.incognito, null, retries)
+                                if (finalPaths.isNotEmpty() || !execution.request.hasOption("--download-archive")) {
+                                    DownloadHealthStore.record(context, downloadItem.incognito, null, execution.retries)
                                 }
 
-                                if (logDownloads) {
-                                    logRepo.update(initialLogDetails + it.out, logItem.id, true)
-                                }
+                                log.success(it.out)
                             }
 
                         }.onFailure {
                             notificationUtil.clearNotificationThrottleState(downloadItem.id.toInt())
-                            FileUtil.deleteConfigFiles(request)
+                            FileUtil.deleteConfigFiles(execution.request)
                             if (it is CancellationException) throw it
                             if (it is RuntimeManager.CanceledException || !stillActive()) return@onFailure
                             val detail = it.message.orEmpty()
                             val issue = diagnoseFailure(detail)
-                            if (issue == DownloadIssue.STALE) request.cachedInfoFile?.delete()
+                            if (issue == DownloadIssue.STALE) execution.request.cachedInfoFile?.delete()
                             val guidance = issue.guidance()?.let { id -> resources.getString(id) }
                             val message = guidance ?: detail.ifBlank { resources.getString(R.string.failed_download) }
-                            recordFailure(listOfNotNull(guidance, detail.ifBlank { it.stackTraceToString() }).joinToString("\n"))
+                            downloadItem.logID = log.failure(listOfNotNull(guidance, detail.ifBlank { it.stackTraceToString() }).joinToString("\n"))
                             tempFileDir.delete()
 
                             if (!downloadItem.incognito) Log.e(TAG, context.getString(R.string.failed_download), it)
                             notificationUtil.cancelDownloadNotification(downloadItem.id.toInt())
 
-                            downloadItem.failureDetails = failureDetails(downloadItem.incognito, issue, retries)
+                            downloadItem.failureDetails = failureDetails(downloadItem.incognito, issue, execution.retries)
                             downloadItem.status = DownloadRepository.Status.Error.toString()
                             runBlocking {
                                 dao.update(downloadItem)
                             }
 
-                            DownloadHealthStore.record(context, downloadItem.incognito, issue, retries)
+                            DownloadHealthStore.record(context, downloadItem.incognito, issue, execution.retries)
                             notificationUtil.createDownloadErrored(
                                 downloadItem.id,
                                 downloadItem.title.ifEmpty { downloadItem.url },
