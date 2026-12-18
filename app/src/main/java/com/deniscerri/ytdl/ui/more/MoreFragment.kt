@@ -65,6 +65,8 @@ class MoreFragment : Fragment() {
         downloadQueue = view.findViewById(R.id.download_queue)
         cookies = view.findViewById(R.id.cookies)
         observeSources = view.findViewById(R.id.observe_sources)
+        val storage = view.findViewById<TextView>(R.id.storage_manager)
+        storage.setOnClickListener { findNavController().navigate(R.id.storageManagerFragment) }
         terminateApp = view.findViewById(R.id.terminate)
         settings = view.findViewById(R.id.settings)
 
@@ -88,7 +90,7 @@ class MoreFragment : Fragment() {
         terminal.isVisible = !showingTerminal
         downloads.isVisible = !showingDownloads
         downloadQueue.isVisible = !showingDownloadQueue
-        GroupedListUtil.applyToViews(listOf(terminal, logs, commandTemplates, downloads, downloadQueue, cookies, observeSources, terminateApp))
+        GroupedListUtil.applyToViews(listOf(terminal, logs, commandTemplates, downloads, downloadQueue, cookies, observeSources, storage, terminateApp))
         GroupedListUtil.applyToViews(listOf(settings))
 
         terminal.setOnClickListener {

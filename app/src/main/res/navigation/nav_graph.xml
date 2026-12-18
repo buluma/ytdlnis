@@ -189,6 +189,11 @@
         android:name="com.deniscerri.ytdl.ui.downloadcard.ConfigureDownloadBottomSheetDialog"
         android:label="ConfigureDownloadBottomSheetDialog" />
     <fragment
+        android:id="@+id/storageManagerFragment"
+        android:name="com.deniscerri.ytdl.ui.more.StorageManagerFragment"
+        android:label="@string/storage_manager"
+        tools:layout="@layout/fragment_storage_manager" />
+    <fragment
         android:id="@+id/observeSourcesFragment"
         android:name="com.deniscerri.ytdl.ui.more.ObserveSourcesFragment"
         android:label="ObserveSourcesFragment" >
