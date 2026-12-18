@@ -236,13 +236,13 @@ class DownloadAudioFragment(private var resultItem: ResultItem? = null, private 
 
                 val formatCard = view.findViewById<MaterialCardView>(R.id.format_card_constraintLayout)
                 val chosenFormat = downloadItem.format
-                val filesize = UiUtil.populateFormatCard(requireContext(), formatCard, chosenFormat, null, showSize = downloadItem.downloadSections.isEmpty())
+                val filesize = populateFormatCard(requireContext(), formatCard, chosenFormat, null, showSize = downloadItem.downloadSections.isEmpty())
                 formatViewModel.checkFreeSpace(filesize, downloadItem.downloadPath)
                 val listener = object : OnFormatClickListener {
                     override fun onFormatClick(formatTuple: FormatTuple) {
                         formatTuple.format?.apply {
                             downloadItem.format = this
-                            val filesize = UiUtil.populateFormatCard(requireContext(), formatCard, this, null, showSize = downloadItem.downloadSections.isEmpty())
+                            val filesize = populateFormatCard(requireContext(), formatCard, this, null, showSize = downloadItem.downloadSections.isEmpty())
                             formatViewModel.checkFreeSpace(filesize, downloadItem.downloadPath)
                         }
                     }
@@ -255,7 +255,7 @@ class DownloadAudioFragment(private var resultItem: ResultItem? = null, private 
                     }
                 }
                 formatCard.setOnLongClickListener {
-                    UiUtil.showFormatDetails(downloadItem.format, requireActivity())
+                    showFormatDetails(downloadItem.format, requireActivity())
                     true
                 }
 
@@ -305,7 +305,7 @@ class DownloadAudioFragment(private var resultItem: ResultItem? = null, private 
                 view.findViewById<LinearLayout>(R.id.adjust).apply {
                     visibility = if (shownFields.contains("adjust_audio")) View.VISIBLE else View.GONE
                     if (isVisible){
-                        UiUtil.configureAudio(
+                        configureAudio(
                             view,
                             requireActivity(),
                             ytdlpViewModel,
@@ -368,7 +368,7 @@ class DownloadAudioFragment(private var resultItem: ResultItem? = null, private 
                             },
                             cutValueChanged = {
                                 downloadItem.downloadSections = it
-                                val filesize = UiUtil.populateFormatCard(requireContext(), formatCard, downloadItem.format, showSize = downloadItem.downloadSections.isEmpty())
+                                val filesize = populateFormatCard(requireContext(), formatCard, downloadItem.format, showSize = downloadItem.downloadSections.isEmpty())
                                 formatViewModel.checkFreeSpace(filesize, downloadItem.downloadPath)
 
                                 if (it.isNotBlank()){
@@ -432,7 +432,7 @@ class DownloadAudioFragment(private var resultItem: ResultItem? = null, private 
         formats.find { it.format_id == formatID }?.apply {
             downloadItem.format = this
             val formatCard = requireView().findViewById<MaterialCardView>(R.id.format_card_constraintLayout)
-            val filesize = UiUtil.populateFormatCard(requireContext(), formatCard, downloadItem.format, listOf(), showSize = downloadItem.downloadSections.isEmpty())
+            val filesize = populateFormatCard(requireContext(), formatCard, downloadItem.format, listOf(), showSize = downloadItem.downloadSections.isEmpty())
             formatViewModel.checkFreeSpace(filesize, downloadItem.downloadPath)
         }
     }
@@ -487,7 +487,7 @@ class DownloadAudioFragment(private var resultItem: ResultItem? = null, private 
         downloadItem.allFormats = formats
 
         val formatCard = view?.findViewById<MaterialCardView>(R.id.format_card_constraintLayout) ?: return
-        val filesize = UiUtil.populateFormatCard(requireContext(), formatCard, preferredFormat, null, showSize = downloadItem.downloadSections.isEmpty())
+        val filesize = populateFormatCard(requireContext(), formatCard, preferredFormat, null, showSize = downloadItem.downloadSections.isEmpty())
         formatViewModel.checkFreeSpace(filesize, downloadItem.downloadPath)
     }
 

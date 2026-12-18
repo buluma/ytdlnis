@@ -10,7 +10,8 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.deniscerri.ytdl.R
 import com.deniscerri.ytdl.database.models.Format
-import com.deniscerri.ytdl.util.UiUtil
+import com.deniscerri.ytdl.ui.downloadcard.populateFormatCard
+import com.deniscerri.ytdl.ui.downloadcard.showFormatDetails
 import com.google.android.material.card.MaterialCardView
 
 class FormatAdapter(onItemClickListener: OnItemClickListener, activity: Activity) : ListAdapter<Format, FormatAdapter.ViewHolder>(AsyncDifferConfig.Builder(
@@ -47,7 +48,7 @@ class FormatAdapter(onItemClickListener: OnItemClickListener, activity: Activity
         val item = getItem(position) ?: return
         val card = holder.item
         //card.popup()
-        UiUtil.populateFormatCard(activity, card, item)
+        populateFormatCard(activity, card, item)
         card.isChecked = selectedVideoFormat == item || selectedAudioFormats.any { it == item }
 
         card.setOnClickListener {
@@ -75,7 +76,7 @@ class FormatAdapter(onItemClickListener: OnItemClickListener, activity: Activity
         }
 
         card.setOnLongClickListener {
-            UiUtil.showFormatDetails(item, activity)
+            showFormatDetails(item, activity)
             true
         }
 

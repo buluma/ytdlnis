@@ -572,7 +572,7 @@ class DownloadMultipleBottomSheetDialog : BottomSheetDialogFragment(), Configure
                                         downloadViewModel.getProcessingDownloads(listAdapter.getCheckedItemsOrNull())
                                     }
 
-                                    UiUtil.configureAudio(
+                                    configureAudio(
                                         sheetView,
                                         requireActivity(),
                                         ytdlpViewModel,
@@ -685,7 +685,7 @@ class DownloadMultipleBottomSheetDialog : BottomSheetDialogFragment(), Configure
                                         downloadViewModel.getProcessingDownloads(listAdapter.getCheckedItemsOrNull())
                                     }
 
-                                    UiUtil.configureVideo(
+                                    configureVideo(
                                         sheetView,
                                         requireActivity(),
                                         ytdlpViewModel,
@@ -821,7 +821,7 @@ class DownloadMultipleBottomSheetDialog : BottomSheetDialogFragment(), Configure
                                         downloadViewModel.getProcessingDownloads(listAdapter.getCheckedItemsOrNull())
                                     }
 
-                                    UiUtil.configureCommand(
+                                    configureCommand(
                                         sheetView,
                                         1,
                                         0,

@@ -34,7 +34,6 @@ import com.deniscerri.ytdl.database.viewmodel.DownloadViewModel
 import com.deniscerri.ytdl.util.Extensions.enableTextHighlight
 import com.deniscerri.ytdl.util.FileUtil
 import com.deniscerri.ytdl.util.UiUtil
-import com.deniscerri.ytdl.util.UiUtil.populateCommandCard
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
 import com.google.android.material.textfield.TextInputLayout
@@ -209,7 +208,7 @@ class DownloadCommandFragment(private val resultItem: ResultItem? = null, privat
                 view.findViewById<LinearLayout>(R.id.adjust).apply {
                     visibility = if (shownFields.contains("adjust_templates")) View.VISIBLE else View.GONE
                     if (isVisible){
-                        UiUtil.configureCommand(
+                        configureCommand(
                             view,
                             if (downloadItem.url.isEmpty()) 0 else 1,
                             shortcutCount,

@@ -256,7 +256,7 @@ class DownloadVideoFragment(private var resultItem: ResultItem? = null, private 
 
                 val chosenFormat = downloadItem.format
                 val chosenAudioFormats = downloadItem.allFormats.filter { downloadItem.videoPreferences.audioFormatIDs.contains(it.format_id) }
-                val filesize = UiUtil.populateFormatCard(
+                val filesize = populateFormatCard(
                     requireContext(),
                     formatCard,
                     chosenFormat,
@@ -274,7 +274,7 @@ class DownloadVideoFragment(private var resultItem: ResultItem? = null, private 
                         formatTuple.audioFormats?.map { it.format_id }?.let {
                             downloadItem.videoPreferences.audioFormatIDs.addAll(it)
                         }
-                        val filesize = UiUtil.populateFormatCard(requireContext(), formatCard, downloadItem.format,
+                        val filesize = populateFormatCard(requireContext(), formatCard, downloadItem.format,
                             if(downloadItem.videoPreferences.removeAudio) listOf() else formatTuple.audioFormats,
                             showSize = downloadItem.downloadSections.isEmpty()
                         )
@@ -290,7 +290,7 @@ class DownloadVideoFragment(private var resultItem: ResultItem? = null, private 
                 }
 
                 formatCard.setOnLongClickListener {
-                    UiUtil.showFormatDetails(downloadItem.format, requireActivity())
+                    showFormatDetails(downloadItem.format, requireActivity())
                     true
                 }
 
@@ -334,7 +334,7 @@ class DownloadVideoFragment(private var resultItem: ResultItem? = null, private 
                 view.findViewById<LinearLayout>(R.id.adjust).apply {
                     visibility = if (shownFields.contains("adjust_video")) View.VISIBLE else View.GONE
                     if (isVisible){
-                        UiUtil.configureVideo(
+                        configureVideo(
                             view,
                             requireActivity(),
                             ytdlpViewModel,
@@ -397,7 +397,7 @@ class DownloadVideoFragment(private var resultItem: ResultItem? = null, private 
                             },
                             cutValueChanged = {
                                 downloadItem.downloadSections = it
-                                val filesize = UiUtil.populateFormatCard(
+                                val filesize = populateFormatCard(
                                     requireContext(),
                                     formatCard,
                                     downloadItem.format,
@@ -473,7 +473,7 @@ class DownloadVideoFragment(private var resultItem: ResultItem? = null, private 
                             },
                             removeAudioClicked = {
                                 downloadItem.videoPreferences.removeAudio = it
-                                val filesize = UiUtil.populateFormatCard(
+                                val filesize = populateFormatCard(
                                     requireContext(),
                                     formatCard,
                                     downloadItem.format,
@@ -493,7 +493,7 @@ class DownloadVideoFragment(private var resultItem: ResultItem? = null, private 
                                     downloadItem.container = "mp4"
                                     downloadItem.format = downloadViewModel.getFormat(downloadItem.allFormats, DownloadType.video, downloadItemContext = downloadItem)
 
-                                    UiUtil.populateFormatCard(
+                                    populateFormatCard(
                                         requireContext(),
                                         formatCard,
                                         downloadItem.format,
@@ -605,7 +605,7 @@ class DownloadVideoFragment(private var resultItem: ResultItem? = null, private 
         downloadItem.videoPreferences.audioFormatIDs = preferredAudioFormats
 
         val formatCard = view?.findViewById<MaterialCardView>(R.id.format_card_constraintLayout) ?: return
-        val filesize = UiUtil.populateFormatCard(requireContext(), formatCard, preferredFormat,
+        val filesize = populateFormatCard(requireContext(), formatCard, preferredFormat,
             if(downloadItem.videoPreferences.removeAudio) listOf() else formats.filter { preferredAudioFormats.contains(it.format_id) },
             showSize = downloadItem.downloadSections.isEmpty()
         )
@@ -638,7 +638,7 @@ class DownloadVideoFragment(private var resultItem: ResultItem? = null, private 
         downloadItem.videoPreferences.audioFormatIDs.clear()
         downloadItem.videoPreferences.audioFormatIDs.addAll(arrayListOf(format.format_id))
         val formatCard = requireView().findViewById<MaterialCardView>(R.id.format_card_constraintLayout)
-        val filesize = UiUtil.populateFormatCard(requireContext(), formatCard, downloadItem.format,
+        val filesize = populateFormatCard(requireContext(), formatCard, downloadItem.format,
             if(downloadItem.videoPreferences.removeAudio) listOf() else listOf(format),
             showSize = downloadItem.downloadSections.isEmpty()
         )
