@@ -128,6 +128,7 @@ class ActiveDownloadMinifiedAdapter(onItemClickListener: OnItemClickListener, ac
         else fileSize.text = fileSizeReadable
 
         val menu = card.findViewById<View>(R.id.options)
+        menu.contentDescription = activity.getString(R.string.download_options_for, title)
         val paused = item.status == DownloadRepository.Status.Paused.toString()
         menu.setOnClickListener {
             val popup = PopupMenu(activity, it)

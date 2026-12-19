@@ -231,9 +231,8 @@
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/options"
                         style="?attr/materialIconButtonStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:minHeight="0dp"
+                        android:layout_width="@dimen/icon_touch_target"
+                        android:layout_height="@dimen/icon_touch_target"
                         android:clickable="true"
                         android:focusable="true"
                         android:padding="0dp"

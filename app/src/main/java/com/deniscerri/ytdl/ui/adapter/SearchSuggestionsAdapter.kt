@@ -50,18 +50,26 @@ class SearchSuggestionsAdapter(onItemClickListener: OnItemClickListener, activit
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val item = getItem(position) ?: return
         val linear = holder.linear
+        val textView = linear.findViewById<TextView>(R.id.suggestion_text)
+        if (item.type != SearchSuggestionType.HISTORY) {
+            textView.setOnLongClickListener(null)
+            textView.isLongClickable = false
+        }
+        val mb = linear.findViewById<MaterialButton>(R.id.set_search_query_button)
+        mb.contentDescription = if (item.type == SearchSuggestionType.CLIPBOARD) {
+            activity.getString(R.string.add_copied_links)
+        } else {
+            activity.getString(R.string.edit_search_suggestion, item.text)
+        }
         when (item.type){
             SearchSuggestionType.SUGGESTION -> {
                 holder.itemView.tag = SearchSuggestionType.SUGGESTION.toString()
-                val textView = linear.findViewById<TextView>(R.id.suggestion_text)
                 textView.text = item.text
                 textView.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0)
 
                 textView.setOnClickListener {
                     onItemClickListener.onSearchSuggestionClick(item.text)
                 }
-                textView.setOnLongClickListener { true }
-                val mb = linear.findViewById<MaterialButton>(R.id.set_search_query_button)
                 mb.setIconResource(R.drawable.ic_arrow_outward)
                 mb.setOnClickListener {
                     onItemClickListener.onSearchSuggestionAddToSearchBar(item.text)
@@ -69,7 +77,6 @@ class SearchSuggestionsAdapter(onItemClickListener: OnItemClickListener, activit
             }
             SearchSuggestionType.HISTORY -> {
                 holder.itemView.tag = SearchSuggestionType.HISTORY.toString()
-                val textView = linear.findViewById<TextView>(R.id.suggestion_text)
                 textView.text = item.text
                 textView.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_restore, 0, 0, 0)
                 textView.setOnClickListener {
@@ -80,7 +87,6 @@ class SearchSuggestionsAdapter(onItemClickListener: OnItemClickListener, activit
                     true
                 }
 
-                val mb = linear.findViewById<MaterialButton>(R.id.set_search_query_button)
                 mb.setIconResource(R.drawable.ic_arrow_outward)
                 mb.setOnClickListener {
                     onItemClickListener.onSearchSuggestionAddToSearchBar(item.text)
@@ -88,10 +94,8 @@ class SearchSuggestionsAdapter(onItemClickListener: OnItemClickListener, activit
             }
             SearchSuggestionType.CLIPBOARD -> {
                 holder.itemView.tag = SearchSuggestionType.CLIPBOARD.toString()
-                val textView = linear.findViewById<TextView>(R.id.suggestion_text)
                 textView.text = activity.getString(R.string.link_you_copied)
                 textView.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_language, 0, 0, 0)
-                val mb = linear.findViewById<MaterialButton>(R.id.set_search_query_button)
                 mb.setIconResource(R.drawable.ic_plus)
 
                 mb.setOnClickListener {
@@ -101,7 +105,6 @@ class SearchSuggestionsAdapter(onItemClickListener: OnItemClickListener, activit
                 textView.setOnClickListener {
                     onItemClickListener.onSearchSuggestionClick(item.text)
                 }
-                textView.setOnLongClickListener { true }
             }
         }
     }

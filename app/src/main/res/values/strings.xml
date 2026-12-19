@@ -3,6 +3,13 @@
     <string name="worst_quality">Worst quality</string>
     <string name="best_quality">Best quality</string>
     <string name="search">Search</string>
+    <string name="edit_search_suggestion">Edit search for %1$s</string>
+    <string name="add_copied_links">Add copied links to search</string>
+    <string name="change_history_layout">Change history layout</string>
+    <string name="download_options_for">More options for %1$s</string>
+    <string name="pause_download_for">Pause download of %1$s</string>
+    <string name="resume_download_for">Resume download of %1$s</string>
+    <string name="cancel_download_for">Cancel download of %1$s</string>
     <string name="remove_all">Remove all</string>
     <string name="remove_results">Clear results</string>
     <string name="download_all">Download all</string>

@@ -38,6 +38,7 @@
                 android:clickable="false"
                 android:focusable="false"
                 android:layout_gravity="center"
+                android:contentDescription="@null"
                 android:src="@android:drawable/stat_sys_download_done"
                 app:tint="?attr/colorPrimaryContainer" />
         </com.google.android.material.card.MaterialCardView>
@@ -74,9 +75,10 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_close_update"
+            android:contentDescription="@string/dismiss"
             style="@style/Widget.Material3Expressive.Button.IconButton.Standard"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="@dimen/icon_touch_target"
+            android:layout_height="@dimen/icon_touch_target"
             android:textSize="13sp"
             app:icon="@drawable/baseline_close_24"
             app:iconTint="?attr/colorTertiary"

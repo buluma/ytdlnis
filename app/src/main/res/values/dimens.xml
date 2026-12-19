@@ -5,4 +5,5 @@
     <dimen name="settings_icon_frame_width">36dp</dimen>
     <!-- 15dp row padding + 24dp icon + 13dp gap matches the Settings text inset. -->
     <dimen name="more_icon_gap">13dp</dimen>
+    <dimen name="icon_touch_target">48dp</dimen>
 </resources>

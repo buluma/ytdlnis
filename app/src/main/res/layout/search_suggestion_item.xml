@@ -16,8 +16,9 @@
 
         <TextView
             android:id="@+id/suggestion_text"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:minHeight="@dimen/icon_touch_target"
             android:layout_gravity="center_vertical"
             android:layout_weight="1"
             android:background="?attr/selectableItemBackground"
@@ -36,10 +37,9 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/set_search_query_button"
             style="@style/Widget.Material3Expressive.Button.IconButton.Standard"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="@dimen/icon_touch_target"
+            android:layout_height="@dimen/icon_touch_target"
             android:layout_gravity="center_vertical"
-            android:contentDescription="@android:string/selectTextMode"
             app:icon="@drawable/ic_arrow_outward" />
 
     </LinearLayout>

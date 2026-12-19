@@ -54,8 +54,9 @@
                             android:layout_margin="0dp"
                             android:padding="0dp"
                             android:gravity="center"
-                            app:ensureMinTouchTargetSize="false"
-                            app:chipEndPadding="-10dp"
+                            android:contentDescription="@string/change_history_layout"
+                            app:ensureMinTouchTargetSize="true"
+                            app:chipMinTouchTargetSize="@dimen/icon_touch_target"
                             app:chipIcon="@drawable/baseline_format_list_numbered_24" />
 
                     </com.google.android.material.chip.ChipGroup>

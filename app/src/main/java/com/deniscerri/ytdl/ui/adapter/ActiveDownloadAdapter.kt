@@ -87,12 +87,14 @@ class ActiveDownloadAdapter(onItemClickListener: OnItemClickListener, activity: 
         author.text = info
 
         val type = card.findViewById<MaterialButton>(R.id.download_type)
-        when(item.type){
-            DownloadType.audio -> type.setIconResource(R.drawable.ic_music)
-            DownloadType.video -> type.setIconResource(R.drawable.ic_video)
-            DownloadType.command -> type.setIconResource(R.drawable.ic_terminal)
-            else -> {}
+        val (icon, label) = when (item.type) {
+            DownloadType.audio -> R.drawable.ic_music to R.string.audio
+            DownloadType.video -> R.drawable.ic_video to R.string.video
+            DownloadType.command -> R.drawable.ic_terminal to R.string.command
+            DownloadType.auto -> R.drawable.ic_down to R.string.auto
         }
+        type.setIconResource(icon)
+        type.contentDescription = activity.getString(label)
 
         val formatDetailsChip = card.findViewById<Chip>(R.id.format_note)
 
@@ -117,6 +119,7 @@ class ActiveDownloadAdapter(onItemClickListener: OnItemClickListener, activity: 
 
         // CANCEL BUTTON ----------------------------------
         val cancelButton = card.findViewById<MaterialButton>(R.id.active_download_delete)
+        cancelButton.contentDescription = activity.getString(R.string.cancel_download_for, title)
         if (cancelButton.hasOnClickListeners()) cancelButton.setOnClickListener(null)
         cancelButton.setOnClickListener {onItemClickListener.onCancelClick(item.id)}
 
@@ -126,12 +129,14 @@ class ActiveDownloadAdapter(onItemClickListener: OnItemClickListener, activity: 
         val isPaused = item.status == DownloadRepository.Status.Paused.toString()
         if (isPaused) {
             resumeButton.setIconResource(R.drawable.exomedia_ic_play_arrow_white)
+            resumeButton.contentDescription = activity.getString(R.string.resume_download_for, title)
             resumeButton.setOnClickListener {
                 resumeButton.isEnabled = false
                 onItemClickListener.onResumeClick(item.id)
             }
         }else {
             resumeButton.setIconResource(R.drawable.exomedia_ic_pause_white)
+            resumeButton.contentDescription = activity.getString(R.string.pause_download_for, title)
             resumeButton.setOnClickListener {
                 resumeButton.isEnabled = false
                 onItemClickListener.onPauseClick(item.id)

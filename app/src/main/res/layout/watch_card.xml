@@ -19,7 +19,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:paddingStart="14dp">
+            android:paddingStart="16dp">
 
             <TextView
                 android:id="@+id/watch_title"
@@ -43,7 +43,7 @@
             android:id="@+id/watch_time"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="12dp"
+            android:layout_marginHorizontal="16dp"
             android:gravity="center_vertical"
             android:textAppearance="?attr/textAppearanceLabelMedium"
             app:drawableStartCompat="@drawable/ic_lyrics_play"

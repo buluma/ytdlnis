@@ -147,6 +147,7 @@ class QueuedDownloadAdapter(onItemClickListener: OnItemClickListener, activity: 
         else fileSize.text = fileSizeReadable
 
         val menu = card.findViewById<View>(R.id.options)
+        menu.contentDescription = activity.getString(R.string.download_options_for, title)
         menu.setOnClickListener {
             val popup = PopupMenu(activity, it)
             popup.menuInflater.inflate(R.menu.queued_download_menu, popup.menu)

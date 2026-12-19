@@ -59,9 +59,10 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/init_search_query"
+                    android:contentDescription="@string/search"
                     style="?attr/materialIconButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_width="@dimen/icon_touch_target"
+                    android:layout_height="@dimen/icon_touch_target"
                     android:layout_margin="10dp"
                     app:iconSize="20dp"
                     app:cornerRadius="10dp"
