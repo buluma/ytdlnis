@@ -188,6 +188,8 @@ dependencies {
     fdroidImplementation "io.github.deniscerri:ytdlnis_packages.aria2c:3.1.0"
     //fdroidImplementation "io.github.deniscerri:ytdlnis_packages.deno:2.7.7"
 
+    // Keep the downloader's transitive Jackson modules on the same patched release.
+    izzyImplementation platform("com.fasterxml.jackson:jackson-bom:2.23.1")
     izzyImplementation "io.github.junkfood02.youtubedl-android:library:0.18.1"
     izzyImplementation "io.github.junkfood02.youtubedl-android:ffmpeg:0.17.2"
     izzyImplementation "io.github.junkfood02.youtubedl-android:aria2c:0.18.1"
@@ -205,7 +207,6 @@ dependencies {
     implementation "androidx.navigation:navigation-fragment-ktx:2.9.6"
     implementation "androidx.navigation:navigation-ui-ktx:2.9.6"
     implementation 'androidx.core:core-ktx:1.17.0'
-    implementation 'androidx.test.ext:junit-ktx:1.3.0'
     implementation 'androidx.compose.ui:ui-android:1.10.1'
     implementation 'androidx.preference:preference-ktx:1.2.1'
     testImplementation "junit:junit:4.13.2"
@@ -265,8 +266,13 @@ dependencies {
     implementation "io.noties.markwon:core:4.6.2"
     implementation("com.github.teamnewpipe:newpipeextractor:v0.27.1")
 
-    implementation("commons-io:commons-io:2.5")
-    implementation("org.apache.commons:commons-compress:1.12")
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") {
+            because "Fix uncontrolled allocation during deserialization (GHSA-xxph-c9ww-hj94)"
+        }
+    }
+    implementation("commons-io:commons-io:2.22.0")
+    implementation("org.apache.commons:commons-compress:1.28.0")
     implementation("androidx.core:core-splashscreen:1.2.0")
 
     // Keep the older view and shared APIs, but use the NDK 29 emulator build for 16 KB pages.
