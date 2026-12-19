@@ -10,7 +10,6 @@ import android.util.Patterns
 import android.widget.Toast
 import androidx.preference.PreferenceManager
 import com.afollestad.materialdialogs.utils.MDUtil.getStringArray
-import com.anggrayudi.storage.extension.count
 import com.deniscerri.ytdl.R
 import com.deniscerri.ytdl.core.RuntimeManager
 import com.deniscerri.ytdl.core.models.YTDLRequest
@@ -34,7 +33,6 @@ import com.deniscerri.ytdl.util.Extensions.isSoundCloudURL
 import com.deniscerri.ytdl.util.Extensions.isURL
 import com.deniscerri.ytdl.util.Extensions.isYoutubeURL
 import com.deniscerri.ytdl.util.Extensions.isYoutubeWatchVideosURL
-import com.deniscerri.ytdl.util.Extensions.readJsonValue
 import com.deniscerri.ytdl.util.Extensions.toStringDuration
 import com.deniscerri.ytdl.util.FileUtil
 import com.deniscerri.ytdl.util.FormatUtil
@@ -614,108 +612,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
         return MetadataTag.pickValues(json, item.type)
     }
 
-    fun readFormatsList(reader: JsonReader): ArrayList<Format> {
-        val formats = arrayListOf<Format>()
-        val seenFormatIds = HashSet<String>()
-
-        reader.beginArray()
-        while (reader.hasNext()) {
-            val obj = readFormatObject(reader) // builds one JSONObject, keep-list filtered
-
-            val id = obj.optString("format_id").ifBlank { obj.optString("itag") }
-            if (id.isNotBlank() && !seenFormatIds.add(id)) {
-                continue // duplicate - discard immediately, never converted to Format
-            }
-
-            val formatProper = parseOneFormat(obj) ?: continue
-            formats.add(formatProper)
-            // `obj` falls out of scope here - eligible for GC immediately,
-            // nothing keeps N of them alive at once
-        }
-        reader.endArray()
-
-        formats.reverse()
-        return formats
-    }
-
-    private fun readFormatObject(reader: JsonReader): JSONObject {
-        val obj = JSONObject()
-        reader.beginObject()
-        while (reader.hasNext()) {
-            val name = reader.nextName()
-            obj.put(name, readJsonValue(reader))
-        }
-        reader.endObject()
-        return obj
-    }
-
-    private fun parseOneFormat(format: JSONObject): Format? {
-        runCatching {
-            if (format.get("filesize").toString() == "None") format.remove("filesize")
-        }
-        runCatching {
-            if (format.get("filesize_approx").toString() == "None") format.remove("filesize_approx")
-        }
-
-        val exactSize = format.optLong("filesize").takeIf { it > 0L }
-        val reportedApprox = format.optLong("filesize_approx").takeIf { it > 0L }
-
-        runCatching {
-            if (format.get("format_note").toString() == "null") format.remove("format_note")
-        }
-
-        val formatProper = Gson().fromJson(format.toString(), Format::class.java)
-        if (formatProper.format_note == null) formatProper.format_note = ""
-
-        formatProper.filesize = exactSize ?: reportedApprox ?: 0
-        formatProper.isFilesizeApprox = exactSize == null
-
-        val resolution = format.optString("resolution")
-        if (format.has("format_note")) {
-            if (!formatProper.format_note.contains("audio only", true)) {
-                formatProper.format_note = format.getString("format_note")
-            } else {
-                if (!formatProper.format_note.endsWith("audio", true)) {
-                    formatProper.format_note = format.getString("format_note").uppercase().removeSuffix("AUDIO").trim() + " AUDIO"
-                }
-            }
-            if (!resolution.isNullOrBlank() && resolution != "audio only") {
-                formatProper.format_note = "${formatProper.format_note} (${resolution})"
-            }
-        }
-
-        if (formatProper.format_note.contains("storyboard", ignoreCase = true)) return null
-
-        formatProper.format_note = formatProper.format_note.trim()
-        formatProper.container = format.getString("ext")
-        if (formatProper.tbr == "None") formatProper.tbr = ""
-        if (!formatProper.tbr.isNullOrBlank()) {
-            formatProper.tbr += "k"
-        }
-
-        if (formatProper.vcodec.isNullOrEmpty() || formatProper.vcodec == "null") {
-            if (formatProper.acodec.isNullOrEmpty() || formatProper.acodec == "null") {
-                formatProper.vcodec = format.getStringByAny("video_ext", "ext").ifEmpty { "unknown" }
-            }
-        }
-
-        return formatProper
-    }
-
-
-    private fun parseYTDLFormats(formatsInJSON: JSONArray?) : ArrayList<Format> {
-        val formats = arrayListOf<Format>()
-
-        if (formatsInJSON != null) {
-            for (f in formatsInJSON.length() - 1 downTo 0){
-                val formatRaw = formatsInJSON.getJSONObject(f)
-                val format = parseOneFormat(formatRaw) ?: continue
-                formats.add(format)
-            }
-        }
-        return formats
-    }
-
+    fun readFormatsList(reader: JsonReader): ArrayList<Format> = parseFormatStream(reader)
 
     suspend fun getMuxedStreamUrl(url: String) : Result<String> {
         try {
@@ -857,30 +754,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
         }
     }
 
-    fun parseYTDLRequestString(request : YTDLRequest) : String {
-        val arr = request.buildCommand().toMutableList()
-        for (i in arr.indices) {
-            if (!arr[i].startsWith("-")) {
-                arr[i] = "\"${arr[i]}\""
-            }
-        }
-
-        var final = java.lang.String.join(" ", arr).replace("\"\"", "\" \"")
-        val ppas = "--config(-locations)? \"(.*?)\"".toRegex().findAll(final)
-        ppas.forEach {res ->
-            val path = "\"(.*?)\"".toRegex().find(res.value)?.value?.replace("\"", "")
-            val newVal = runCatching {
-                File(path ?: "").readText()
-            }.onFailure {
-                res.value
-            }.getOrDefault("")
-
-            final = final.replace(res.value, newVal)
-
-        }
-
-        return final
-    }
+    fun parseYTDLRequestString(request: YTDLRequest): String = request.commandText()
 
     private fun MutableList<String>.addOption(vararg options: String) {
         options.forEach {
@@ -1007,22 +881,6 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
                 writeText(commandString)
             }.absolutePath
         )
-    }
-
-    private fun StringJoiner.addOption(vararg elements: Any) {
-        this.add(elements.first().toString())
-        if (elements.size > 1) {
-            for (el in elements.drop(1)) {
-                val arg = el.toString()
-                    // not escaped here: it would change the text of every command (the \s, \d in the metadata
-                    // regexes), which shows in logs and breaks the history duplicate check against older
-                    // downloads. Values that can contain backslashes escape them themselves (MetadataTag.setFieldArg).
-                    //.replace("\\", "\\\\")
-                    .replace("\"", "\\\"")
-
-                this.add("\"$arg\"")
-            }
-        }
     }
 
     @SuppressLint("RestrictedApi")
@@ -1221,24 +1079,11 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
                 metadataCommands.addOption("--parse-metadata", "%(uploader)s:%(artist)s")
             }
 
-            if (downloadItem.downloadSections.isNotBlank()){
-                val sections = downloadItem.downloadSections.split(";").filter { it.isNotBlank() }
-                sections.forEach {
-                    request.addOption("--download-sections", "*${it.split(" ")[0]}")
-                }
-
-                if (sections.isNotEmpty()) {
-                    if (sharedPreferences.getBoolean("force_keyframes", false) && !request.toString().contains("--force-keyframes-at-cuts")){
-                        request.addOption("--force-keyframes-at-cuts")
-                    }
-                }
-
-                if (sections.size > 1){
-                    filenameTemplate = "%(autonumber)d. $filenameTemplate [%(section_start>%H∶%M∶%S)s]"
-                    if (downloadItem.mergeCuts) {
-                        request.addOption("--use-postprocessor", "SectionMerge:when=post_process;count=${sections.size}")
-                    }
-                }
+            if (downloadItem.downloadSections.isNotBlank()) {
+                filenameTemplate = request.addSections(
+                    downloadItem.downloadSections, filenameTemplate,
+                    sharedPreferences.getBoolean("force_keyframes", false), downloadItem.mergeCuts
+                )
             }
 
             if (sharedPreferences.getBoolean("write_description", false)){
@@ -1292,39 +1137,11 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
                 val preferredLanguage = sharedPreferences.getString("audio_language","")!!
                 val formatImportance = formatUtil.getAudioFormatImportance(false)
 
-                var abrSort = ""
-
-                var audioQualityId : String = downloadItem.format.format_id
-                if (audioQualityId.isBlank() || listOf("0", context.getString(R.string.best_quality), "ba", "best", "", context.getString(
-                        R.string.worst_quality), "wa", "worst").contains(audioQualityId)){
-                    audioQualityId = "ba/b"
-                }else if(audioQualityId.contains("kbps_ytdlnisgeneric")){
-                    abrSort = audioQualityId.split("kbps")[0]
-                    audioQualityId = ""
-                }else{
-                    audioQualityId += "/ba/b"
-                }
-
-                if ((audioQualityId.isBlank() || audioQualityId == "ba/b") && formatImportance.contains("prefer_drc")) {
-                    audioQualityId = "ba[format_id$=-drc]/${audioQualityId.ifEmpty { "ba/b" }}"
-                }
-
-                if ((audioQualityId.isBlank() || audioQualityId == "ba/b") && preferredLanguage.isNotBlank()) {
-                    audioQualityId = "ba[language^=$preferredLanguage]/${audioQualityId.ifEmpty { "ba/b" }}"
-                }
-
-                if (audioQualityId.isNotBlank()) {
-                    if (audioQualityId.matches(".*-[0-9]+.*".toRegex())) {
-                        audioQualityId = if(!downloadItem.format.lang.isNullOrBlank() && downloadItem.format.lang != "None"){
-                            "ba[format_id~='^(${audioQualityId.split("-")[0]})'][language^=${downloadItem.format.lang}]/ba/b"
-                        }else{
-                            "$audioQualityId/${audioQualityId.split("-")[0]}"
-                        }
-                    }
-
-                    request.addOption("-f", audioQualityId)
-                }
-
+                val audio = selectAudio(
+                    downloadItem.format, context.getString(R.string.best_quality), context.getString(R.string.worst_quality),
+                    formatImportance.contains("prefer_drc"), preferredLanguage
+                )
+                if (audio.selector.isNotBlank()) request.addOption("-f", audio.selector)
                 request.addOption("-x")
                 val ext = downloadItem.container
 
@@ -1369,8 +1186,8 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
                     formatSorting.addAll(0,listOf("+abr"))
                 }
 
-                if (abrSort.isNotBlank()){
-                    formatSorting.add(0, "abr:${abrSort}")
+                if (audio.bitrate.isNotBlank()){
+                    formatSorting.add(0, "abr:${audio.bitrate}")
                 }
 
                 // our sort fields outrank yt-dlp's default lang field, so a smaller or matching auto-dub would beat the original track
@@ -1540,37 +1357,9 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
                 var acont = sharedPreferences.getString("audio_format", "")!!
                 if (acont == "Default") acont = ""
 
-                //format logic
-                var videoF = downloadItem.format.format_id
-                var altAudioF = ""
-                var audioF = downloadItem.videoPreferences.audioFormatIDs.joinToString("+") { f ->
-                    val format = downloadItem.allFormats.find { it.format_id == f }
-                    format?.run {
-                        if (this.format_id.matches(".*-[0-9]+".toRegex())) {
-                            if (!this.lang.isNullOrBlank() && this.lang != "None") {
-                                "ba[format_id~='^(${this.format_id.split("-")[0]})'][language^=${this.lang}]"
-                            } else {
-                                altAudioF = this.format_id.split("-")[0]
-                                this.format_id
-                            }
-                        } else {
-                            this.format_id
-                        }
-                    } ?: if (f == "wa") "" else f
-                }.ifBlank { "ba" }
                 val preferredAudioLanguage = sharedPreferences.getString("audio_language", "")!!
                 val preferDRCAudio = sharedPreferences.getBoolean("prefer_drc_audio", false)
                 val usingWorstAudio = downloadItem.videoPreferences.audioFormatIDs.any { it == "wa" }
-
-                if (downloadItem.videoPreferences.removeAudio) audioF = ""
-
-                var abrSort = ""
-                if(audioF.contains("kbps_ytdlnisgeneric")){
-                    abrSort = audioF.split("kbps")[0]
-                    audioF = ""
-                }
-
-                val f = StringBuilder()
 
                 val preferredCodec = sharedPreferences.getString("video_codec", "")
                 val vCodecPrefIndex = context.getStringArray(R.array.video_codec_values).indexOf(preferredCodec)
@@ -1585,114 +1374,19 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
                 }
 
                 val defaultFormats = context.resources.getStringArray(R.array.video_formats_values)
-                val usingGenericFormat = defaultFormats.contains(videoF) || downloadItem.allFormats.isEmpty() || downloadItem.allFormats == formatUtil.getGenericVideoFormats(context.resources)
-                var hasGenericResulutionFormat = ""
-                if (!usingGenericFormat){
-                    // with audio removed
-                    if (audioF.isBlank()){
-                        f.append("$videoF/bv/b")
-                    }else{
-                        //with audio
-                        f.append("$videoF+$audioF/")
-                        if (altAudioF.isNotBlank()){
-                            f.append("$videoF+$altAudioF/")
-                        }
-                        if (!f.contains("$videoF+ba")) {
-                            if (preferredAudioLanguage.isNotEmpty()) {
-                                f.append("$videoF+ba[language^=$preferredAudioLanguage]/")
-                            }else if (preferDRCAudio) {
-                                f.append("$videoF+ba[format_id$=-drc]/")
-                            }else {
-                                f.append("$videoF+ba/")
-                            }
-                        }
-                        f.append("$videoF/b")
-
-
-                        if (audioF.count("+") > 0){
-                            request.addOption("--audio-multistreams")
-                        }
-                    }
-                }else{
-                    if (videoF == context.resources.getString(R.string.best_quality) || videoF == "best" || videoF == context.resources.getString(
-                            R.string.worst_quality) || videoF == "worst") {
-                        videoF = "bv"
-                    }else if (defaultFormats.contains(videoF)) {
-                        hasGenericResulutionFormat = videoF.split("_")[0].dropLast(1)
-                        videoF = "bv"
-                    }
-
-                    val preferredFormatIDs = sharedPreferences.getString("format_id", "").toString()
-                        .split(",")
-                        .filter { it.isNotEmpty() }
-                        .ifEmpty { listOf(videoF) }.toMutableList()
-                    if (!preferredFormatIDs.contains(videoF)){
-                        preferredFormatIDs.add(0, videoF)
-                    }
-                    // ^ [videoF, preferredID1, preferredID2...]
-
-                    val preferredAudioFormatIDs = sharedPreferences.getString("format_id_audio", "")
-                        .toString()
-                        .split(",")
-                        .filter { it.isNotBlank() }
-                        .ifEmpty {
-                            val list = mutableListOf<String>()
-                            if (preferredAudioLanguage.isNotEmpty() && !downloadItem.videoPreferences.removeAudio) list.add("ba[language^=$preferredAudioLanguage]")
-                            if (preferDRCAudio) list.add("ba[format_id$=-drc]")
-                            list
-                        }.apply {
-
-                        }.toMutableList()
-                    if (!preferredAudioFormatIDs.contains(audioF) && audioF != "ba"){
-                        preferredAudioFormatIDs.add(0, audioF)
-                    }
-
-                    if (preferredAudioFormatIDs.contains("wa")) {
-                        preferredFormatIDs.remove("wa")
-                    }
-
-                    // ^ [audioF, preferredAID1, preferredAID2, ....]
-                    if (preferredAudioFormatIDs.any{it.contains("+")}){
-                        request.addOption("--audio-multistreams")
-                    }
-
-
-                    preferredFormatIDs.forEach { v ->
-                        preferredAudioFormatIDs.filter { it.isNotBlank() }.forEach { a ->
-                            f.append("$v+$a/")
-                        }
-                        //build format with just videoformatid and audio if remove audio is not checked
-                        if (!downloadItem.videoPreferences.removeAudio){
-                            //build format with audio with preferred language
-                            if (preferredAudioLanguage.isNotBlank()){
-                                val al = if (v == "wv"){
-                                    "$v+wa[language^=$preferredAudioLanguage]/"
-                                }else{
-                                    "$v+ba[language^=$preferredAudioLanguage]/"
-                                }
-                                if (!f.contains(al)) f.append(al)
-                            }
-                            //build format with best audio
-                            if (!f.contains("$v+ba/") && !f.contains("wa")) f.append("$v+ba/")
-                            //build format with standalone video
-                            if (v == "wv"){
-                                f.append("w/")
-                            }else{
-                                if (v != "bv") f.append("$v/")
-                            }
-                        }
-                    }
-
-                    if(!f.endsWith("b/")){
-                        //last fallback
-                        if (f.isBlank()) {
-                            f.append("bv/")
-                        }
-
-                        f.append("b")
-                    }
-
-                }
+                val id = downloadItem.format.format_id
+                val generic = defaultFormats.contains(id) || downloadItem.allFormats.isEmpty() ||
+                    downloadItem.allFormats == formatUtil.getGenericVideoFormats(context.resources)
+                val quality = id == "best" || id == "worst" || id == context.getString(R.string.best_quality) ||
+                    id == context.getString(R.string.worst_quality)
+                val resolution = if (generic && !quality && defaultFormats.contains(id)) id.substringBefore('_').dropLast(1) else ""
+                val video = selectVideo(
+                    if (generic && (quality || defaultFormats.contains(id))) "bv" else id,
+                    downloadItem.videoPreferences, downloadItem.allFormats, generic, preferredAudioLanguage, preferDRCAudio,
+                    preferredVideoIds = if (generic) sharedPreferences.getString("format_id", "").toString() else "",
+                    preferredAudioIds = if (generic) sharedPreferences.getString("format_id_audio", "").toString() else ""
+                )
+                if (video.multistreams) request.addOption("--audio-multistreams")
 
                 val formatImportance = formatUtil.getVideoFormatImportance().toMutableList()
                 val formatSorting = mutableListOf<String>()
@@ -1713,8 +1407,8 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
                             if (aCodecPref.isNotBlank()) formatSorting.add("acodec:$aCodecPref")
                         }
                         "resolution" -> {
-                            if (hasGenericResulutionFormat.isNotBlank()) {
-                                formatSorting.add("res:${hasGenericResulutionFormat}")
+                            if (resolution.isNotBlank()) {
+                                formatSorting.add("res:$resolution")
                             }
                         }
                         "container" -> {
@@ -1732,8 +1426,8 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
                     formatSorting.addAll(0, listOf("+br","+res","+fps"))
                 }
 
-                if (abrSort.isNotBlank()) {
-                    formatSorting.add("abr:${abrSort}")
+                if (video.bitrate.isNotBlank()) {
+                    formatSorting.add("abr:${video.bitrate}")
                 } else if (usingWorstAudio) {
                     formatSorting.add("+abr")
                 }
@@ -1751,40 +1445,12 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
                     request.addOption("-S", formatSorting.joinToString(","))
                 }
 
-                request.addOption("-f", f.toString().replace("/$".toRegex(), ""))
+                request.addOption("-f", video.selector)
 
-                var copyStream = ""
-
-                if (downloadItem.videoPreferences.cropValues.isNotBlank()){
-                    val parts = downloadItem.videoPreferences.cropValues.split(":")
-                    if (parts.size >= 6) {
-                        val x = parts[0].toIntOrNull() ?: 0
-                        val y = parts[1].toIntOrNull() ?: 0
-                        val w = parts[2].toIntOrNull() ?: 0
-                        val h = parts[3].toIntOrNull() ?: 0
-                        val refW = parts[4].toIntOrNull() ?: 0
-                        val refH = parts[5].toIntOrNull() ?: 0
-
-                        if (w > 0 && h > 0) {
-                            val setting = when {
-                                downloadItem.format.vcodec.contains("vp9", true) -> "-c:v libvpx-vp9"
-                                downloadItem.format.vcodec.contains("av1", true) -> "-c:v libaom-av1"
-                                downloadItem.format.vcodec.contains("hevc", true) -> "-c:v libx265 -preset veryfast"
-                                else -> "-c:v libx264 -preset veryfast"
-                            }
-
-                            copyStream = "$setting -vf crop=($w/$refW)*iw:($h/$refH)*ih:($x/$refW)*iw:($y/$refH)*ih"
-                        }
-                    }
-                }
-
-                if (downloadItem.videoPreferences.removeAudio && outputContainer != "gif") {
-                    if (copyStream.isBlank()) {
-                        copyStream = "-c copy"
-                    }
-                    copyStream = "$copyStream -an"
-                }
-
+                val copyStream = copyStreamArgs(
+                    downloadItem.videoPreferences.cropValues, downloadItem.format.vcodec,
+                    downloadItem.videoPreferences.removeAudio, outputContainer
+                )
                 if (copyStream.isNotBlank()) {
                     request.addOption("--use-postprocessor", "FFmpegCopyStream")
                     request.addOption("--ppa", "CopyStream:$copyStream")
