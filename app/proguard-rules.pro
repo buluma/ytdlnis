@@ -80,6 +80,8 @@
 
 -keep class com.deniscerri.** { *; }
 -keep class org.apache.commons.compress.archivers.zip.** { *; }
+# This Zstd AAR has no consumer rules. JNI looks up classes and fields by name.
+-keep class com.github.luben.zstd.** { *; }
 
 # Keep `Companion` object fields of serializable classes.
 # This avoids serializer lookup through `getDeclaredClasses` as done for named companion objects.
