@@ -46,11 +46,16 @@ object Migrations {
 
         //add preferred command template and url regexes
         Migration(21, 22) { database ->
-            // Add the `preferredCommandTemplate` column as INTEGER (since SQLite does not support BOOLEAN)
-            database.execSQL("ALTER TABLE commandTemplates ADD COLUMN preferredCommandTemplate INTEGER NOT NULL DEFAULT 0")
-
-            // Add `urlRegex` as a JSON string (since lists are not supported in SQLite)
-            database.execSQL("ALTER TABLE commandTemplates ADD COLUMN urlRegex TEXT NOT NULL DEFAULT '[]'")
+            // Fresh v21 databases already have these columns, but upgrades from v20 do not.
+            val columns = database.query("SELECT * FROM commandTemplates LIMIT 0").use { it.columnNames }
+            if ("preferredCommandTemplate" !in columns) {
+                // Add the `preferredCommandTemplate` column as INTEGER (since SQLite does not support BOOLEAN)
+                database.execSQL("ALTER TABLE commandTemplates ADD COLUMN preferredCommandTemplate INTEGER NOT NULL DEFAULT 0")
+            }
+            if ("urlRegex" !in columns) {
+                // Add `urlRegex` as a JSON string (since lists are not supported in SQLite)
+                database.execSQL("ALTER TABLE commandTemplates ADD COLUMN urlRegex TEXT NOT NULL DEFAULT '[]'")
+            }
         },
 
         //add available subtitles list in result and download item
