@@ -26,6 +26,12 @@ internal fun Format.cardSize(audio: List<Format>?, showSize: Boolean): FormatSiz
     return FormatSize(total, isFilesizeApprox || audio.orEmpty().any { it.isFilesizeApprox })
 }
 
+internal fun Format.detailsSizeLabel(): String? {
+    val readable = FileUtil.convertFileSize(filesize)
+    if (readable == "?") return null
+    return if (isFilesizeApprox) "~ $readable" else readable
+}
+
 internal fun Format.displayCodec() = when {
     encoding.isNotEmpty() -> encoding
     vcodec.isNotEmpty() && vcodec != "none" -> vcodec
@@ -190,9 +196,10 @@ internal fun showFormatDetails(format: Format, activity: Activity){
         codecParent?.setOnLongClickListener(longClicker)
     }
 
-    if (format.filesize != 0L) filesizeParent?.visibility = View.GONE
+    val sizeLabel = format.detailsSizeLabel()
+    if (sizeLabel == null) filesizeParent?.visibility = View.GONE
     else {
-        filesizeParent?.findViewById<TextView>(R.id.filesize_value)?.text = FileUtil.convertFileSize(format.filesize)
+        filesizeParent?.findViewById<TextView>(R.id.filesize_value)?.text = sizeLabel
         filesizeParent?.setOnClickListener(clicker)
         filesizeParent?.setOnLongClickListener(longClicker)
     }

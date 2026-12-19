@@ -43,6 +43,18 @@ class DownloadCardTest {
         assertEquals(FormatSize(0, false), video.cardSize(tracks, false))
     }
 
+    @Test fun detailsShowKnownSizesAndMarkEstimates() {
+        val format = Format(filesize = 1572864)
+        assertEquals("1.5 MB", format.detailsSizeLabel())
+        assertEquals("~ 1.5 MB", format.copy(isFilesizeApprox = true).detailsSizeLabel())
+    }
+
+    @Test fun detailsHideUnknownSizesInsteadOfShowingAQuestionMark() {
+        for (size in listOf(-1L, 0L, 1L)) {
+            assertNull(Format(filesize = size, isFilesizeApprox = true).detailsSizeLabel())
+        }
+    }
+
     @Test fun unknownAndPlaceholderSizesDoNotBecomeAudioOnlyTotals() {
         val tracks = listOf(Format(filesize = 100))
         for (size in listOf(0L, 1L, 10L)) {
