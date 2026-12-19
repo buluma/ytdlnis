@@ -38,6 +38,12 @@ jobs:
           - name: Android lint
             task: lintGithubDebug
             report: app/build/reports/lint-results-githubDebug.*
+          - name: Database migration tests
+            task: connectedGithubDebugAndroidTest
+            emulator: true
+            report: |
+              app/build/reports/androidTests/connected/
+              app/build/outputs/androidTest-results/connected/
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -47,11 +53,26 @@ jobs:
           distribution: corretto
           java-version: '17'
           cache: gradle
+      # The secrets plugin expects this file even for unsigned checks.
+      - run: touch local.properties
       - name: Run ${{ matrix.name }}
-        run: |
-          # The secrets plugin expects this file even for unsigned checks.
-          touch local.properties
-          bash gradlew :app:${{ matrix.task }} --max-workers=2 --console=plain
+        if: ${{ !matrix.emulator }}
+        run: bash gradlew :app:${{ matrix.task }} --max-workers=2 --console=plain
+      - name: Enable KVM for the runner
+        if: matrix.emulator
+        run: sudo chown "$USER" /dev/kvm
+      - name: Run ${{ matrix.name }} on Android 14
+        if: matrix.emulator
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: >-
+            bash gradlew :app:${{ matrix.task }}
+            -Pandroid.testInstrumentationRunnerArguments.class=com.deniscerri.ytdl.database.DatabaseMigrationTest
+            --max-workers=2 --console=plain
       - name: Upload check report
         if: '!cancelled()'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
